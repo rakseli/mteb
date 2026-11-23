@@ -14,7 +14,7 @@ class FinnishSwedishLongDocRetrieval(AbsTaskRetrieval):
         reference="https://arxiv.org/abs/2511.09213",
         dataset={
             "path": "TurkuNLP/FSLDR",
-            "revision":"71292584d17c2e28b0481d86553c43fa2a9ea9e6"
+            "revision":"2f3452d19938a3143df909d6766bf3207b02d77e"
         },
         type="Retrieval",
         category="t2t",
