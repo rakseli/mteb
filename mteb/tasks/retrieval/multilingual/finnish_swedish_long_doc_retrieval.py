@@ -35,17 +35,16 @@ class FinnishSwedishLongDocRetrieval(AbsTaskRetrieval):
         dialect=[],
         sample_creation="created",
         bibtex_citation=r"""
-@article{reunamo2026,
-   author = {Akseli Reunamo and Laura-Maria Peltonen and Hans Moen and Sampo Pyysalo},
-   doi = {10.3384/nejlt.2000-1533.2026.6770},
-   issn = {2000-1533},
-   issue = {1},
-   journal = {Northern European Journal of Language Technology},
-   month = {12},
-   title = {Pretraining Finnish ModernBERTs},
-   volume = {12},
-   year = {2026}
+@article{reunamo_pretraining_2026,
+  author = {Akseli Reunamo and Laura-Maria Peltonen and Hans Moen and Sampo Pyysalo},
+  doi = {10.3384/nejlt.2000-1533.2026.6770},
+  issn = {2000-1533},
+  issue = {1},
+  journal = {Northern European Journal of Language Technology},
+  month = {12},
+  title = {Pretraining Finnish ModernBERTs},
+  volume = {12},
+  year = {2026},
 }
-
 """,
     )
