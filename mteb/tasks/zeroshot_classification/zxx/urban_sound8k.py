@@ -1,3 +1,5 @@
+from typing import Any
+
 from mteb.abstasks import AbsTaskZeroShotClassification
 from mteb.abstasks.task_metadata import TaskMetadata
 
@@ -25,7 +27,7 @@ class UrbanSound8kZeroshotClassification(AbsTaskZeroShotClassification):
         modalities=["audio", "text"],
         sample_creation="found",
         bibtex_citation=r"""
-@inproceedings{Salamon:UrbanSound:ACMMM:14,
+@inproceedings{salamon_dataset_2014,
   author = {Salamon, Justin and Jacoby, Christopher and Bello, Juan Pablo},
   booktitle = {Proceedings of the 22nd ACM international conference on Multimedia},
   organization = {ACM},
@@ -54,7 +56,7 @@ class UrbanSound8kZeroshotClassification(AbsTaskZeroShotClassification):
             "This is a sound of street music",
         ]
 
-    def dataset_transform(self):
+    def dataset_transform(self, **kwargs: Any):
         self.dataset = self.stratified_subsampling(
             self.dataset, seed=self.seed, splits=["train"], label=self.label_column_name
         )

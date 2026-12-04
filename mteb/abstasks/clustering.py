@@ -9,20 +9,16 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 from datasets import Dataset, DatasetDict
 from sklearn.cluster import MiniBatchKMeans
-from sklearn.metrics.cluster import v_measure_score
+from sklearn.metrics.cluster import adjusted_mutual_info_score, v_measure_score
 
 from mteb._create_dataloaders import create_dataloader
 from mteb.models import EncoderProtocol
-from mteb.types import Array, HFSubset
-from mteb.types.statistics import (
-    SplitDescriptiveStatistics,
-)
+from mteb.types import HFSubset
+from mteb.types.statistics import ClusteringFastDescriptiveStatistics
 
 from ._statistics_calculation import (
-    calculate_audio_statistics,
-    calculate_image_statistics,
     calculate_label_statistics,
-    calculate_text_statistics,
+    calculate_single_input_modality_statistics,
 )
 from .abstask import AbsTask
 
@@ -31,13 +27,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from mteb.models import MTEBModels
-    from mteb.types import Array, EncodeKwargs, ScoresDict
-    from mteb.types.statistics import (
-        AudioStatistics,
-        ImageStatistics,
-        LabelStatistics,
-        TextStatistics,
-    )
+    from mteb.timing import TimingStack
+    from mteb.types import Array, EncodeKwargs, Modalities, ScoresDict
 
 logger = logging.getLogger(__name__)
 
@@ -55,19 +46,26 @@ def _evaluate_clustering_bootstrapped(
     max_depth: int | None,
     rng_state: random.Random,
     seed: int,
-) -> tuple[dict[str, list[float]], dict[str, list[list[int]]]]:
-    """Bootstrapped evaluation of clustering performance using V-measure.
+) -> tuple[dict[str, dict[str, list[float]]], dict[str, list[list[int]]]]:
+    """Bootstrapped evaluation of clustering performance.
 
     The bootstrapping is done by sampling N samples from the corpus and clustering them. It is done without replacement to get a diverse set of
     samples.
 
     Returns:
         A tuple containing:
-        - A dictionary where keys are level names (e.g., "Level 0", "Level 1", etc.) and values are lists of V-measure scores for each clustering experiment at that level.
+        - A dictionary mapping metric names to per-level score lists (e.g., {"v_measure": {"Level 0": [0.5, ...]}, ...}).
         - A dictionary where keys are level names and values are lists of cluster assignments for each clustering experiment at that level.
     """
-    v_measures = defaultdict(list)
-    cluster_assignments = defaultdict(list)
+    metric_funcs = {
+        "v_measure": v_measure_score,
+        "ami": adjusted_mutual_info_score,
+    }
+    scores: dict[str, dict[str, list[float]]] = {
+        m: defaultdict(list) for m in metric_funcs
+    }
+    cluster_assignments: dict[str, list[list[int]]] = defaultdict(list)
+
     if max_depth is not None:
         max_depth = min(max_depth, max(map(len, labels)))
     else:
@@ -102,31 +100,13 @@ def _evaluate_clustering_bootstrapped(
             _embeddings = level_embeddings[cluster_indices]
             _labels = np_level_labels[cluster_indices]
             cluster_assignment = clustering_model.fit_predict(_embeddings)
-            v_measure = v_measure_score(_labels, cluster_assignment)
-            v_measures[f"Level {i_level}"].append(v_measure)
+            for metric, func in metric_funcs.items():
+                scores[metric][f"Level {i_level}"].append(
+                    float(func(_labels, cluster_assignment))
+                )
             cluster_assignments[f"Level {i_level}"].append(cluster_assignment.tolist())
 
-    return v_measures, cluster_assignments
-
-
-class ClusteringFastDescriptiveStatistics(SplitDescriptiveStatistics):
-    """Descriptive statistics for ClusteringFast
-
-    Attributes:
-        num_samples: number of samples in the dataset.
-
-        text_statistics: Statistics for text
-        image_statistics: Statistics for images
-        audio_statistics: Statistics for audio
-        labels_statistics: Statistics for labels
-    """
-
-    num_samples: int
-
-    text_statistics: TextStatistics | None
-    image_statistics: ImageStatistics | None
-    audio_statistics: AudioStatistics | None
-    labels_statistics: LabelStatistics
+    return scores, cluster_assignments
 
 
 class AbsTaskClustering(AbsTask):
@@ -166,8 +146,14 @@ class AbsTaskClustering(AbsTask):
     k_mean_batch_size: int = 512
     max_depth = None
     abstask_prompt = "Identify categories in user passages."
-    input_column_name: str | Sequence[str] = "sentences"
+    input_column_name: str | Sequence[Modalities] = "sentences"
     label_column_name: str = "labels"
+
+    def _get_content_columns(self) -> dict[str, Modalities]:
+        # a multimodal task names each of its input columns after the modality it holds
+        if isinstance(self.input_column_name, str):
+            return {self.input_column_name: self.modalities[0]}
+        return {column: column for column in self.input_column_name}
 
     def _evaluate_subset(
         self,
@@ -179,6 +165,7 @@ class AbsTaskClustering(AbsTask):
         hf_subset: str,
         prediction_folder: Path | None = None,
         num_proc: int | None = None,
+        timer: TimingStack,
         **kwargs: Any,
     ) -> ScoresDict:
         if not isinstance(model, EncoderProtocol):
@@ -231,38 +218,48 @@ class AbsTaskClustering(AbsTask):
 
         downsampled_dataset = downsampled_dataset.select_columns(list(columns_to_keep))
 
-        logger.info("Running clustering - Encoding samples...")
-        embeddings = model.encode(
-            create_dataloader(
-                downsampled_dataset,
+        with timer(
+            "Encoding",
+            split=hf_split,
+            subset=hf_subset,
+            log_message="Running clustering - Encoding samples...",
+        ):
+            embeddings = model.encode(
+                create_dataloader(
+                    downsampled_dataset,
+                    task_metadata=self.metadata,
+                    input_column=self.input_column_name,
+                    num_proc=num_proc,
+                    **encode_kwargs,
+                ),
                 task_metadata=self.metadata,
-                input_column=self.input_column_name,
-                num_proc=num_proc,
+                hf_subset=hf_subset,
+                hf_split=hf_split,
                 **encode_kwargs,
-            ),
-            task_metadata=self.metadata,
-            hf_subset=hf_subset,
-            hf_split=hf_split,
-            **encode_kwargs,
-        )
+            )
 
-        logger.info("Running clustering - Evaluating clustering...")
         labels = []
         for label in downsampled_dataset[self.label_column_name]:
             if not isinstance(label, list):
                 label = [label]  # noqa: PLW2901
             labels.append(label)
 
-        all_v_scores, all_assignments = _evaluate_clustering_bootstrapped(
-            embeddings,
-            labels,
-            n_clusters=self.n_clusters,
-            cluster_size=self.max_documents_per_cluster,
-            kmean_batch_size=self.k_mean_batch_size,
-            max_depth=self.max_depth,
-            rng_state=self.rng_state,
-            seed=self.seed,
-        )
+        with timer(
+            "Scoring",
+            split=hf_split,
+            subset=hf_subset,
+            log_message="Running clustering - Evaluating clustering...",
+        ):
+            all_scores, all_assignments = _evaluate_clustering_bootstrapped(
+                embeddings,
+                labels,
+                n_clusters=self.n_clusters,
+                cluster_size=self.max_documents_per_cluster,
+                kmean_batch_size=self.k_mean_batch_size,
+                max_depth=self.max_depth,
+                rng_state=self.rng_state,
+                seed=self.seed,
+            )
 
         if prediction_folder:
             self._save_task_predictions(
@@ -273,84 +270,69 @@ class AbsTaskClustering(AbsTask):
                 hf_split=hf_split,
             )
 
-        v_measures = list(itertools.chain.from_iterable(all_v_scores.values()))
-
         logger.info("Running clustering - Finished.")
-        mean_v_measure = np.mean(v_measures)
-        v_std = np.std(v_measures)
-        return {
-            "v_measures": all_v_scores,
-            "v_measure": float(mean_v_measure),
-            "v_measure_std": v_std,
-        }
+        result: dict[str, Any] = {}
+        for metric, scores_by_level in all_scores.items():
+            flat = list(itertools.chain.from_iterable(scores_by_level.values()))
+            # keep "v_measures" key for backward compatibility
+            scores_key = "v_measures" if metric == "v_measure" else f"{metric}_scores"
+            result[scores_key] = scores_by_level
+            result[metric] = float(np.mean(flat))
+            result[f"{metric}_std"] = float(np.std(flat))
+        return result
 
     def _calculate_descriptive_statistics_from_split(
-        self, split: str, hf_subset: str | None = None, compute_overall: bool = False
+        self,
+        split: str,
+        *,
+        hf_subset: str | None = None,
+        compute_overall: bool = False,
+        num_proc: int | None = None,
     ) -> ClusteringFastDescriptiveStatistics:
-        # Multi-column tasks (e.g. video+audio): only compute label statistics for now
-        if not isinstance(self.input_column_name, str):
-            if hf_subset:
-                labels = self.dataset[hf_subset][split][self.label_column_name]
-            elif compute_overall:
-                labels = []
-                for hf_subset in self.metadata.eval_langs:  # noqa: PLR1704
-                    labels.extend(
-                        self.dataset[hf_subset][split][self.label_column_name]
-                    )
-            else:
-                labels = self.dataset[split][self.label_column_name]
-            if isinstance(labels[0], list):
-                labels = [item for sublist in labels for item in sublist]
-            return ClusteringFastDescriptiveStatistics(
-                num_samples=len(labels),
-                text_statistics=None,
-                image_statistics=None,
-                audio_statistics=None,
-                labels_statistics=calculate_label_statistics(labels),
-            )
-
-        col = self.input_column_name
-        if hf_subset:
-            inputs = self.dataset[hf_subset][split][col]
-            labels = self.dataset[hf_subset][split][self.label_column_name]
-        elif compute_overall:
-            inputs = []
-            labels = []
-            for hf_subset in self.metadata.eval_langs:
-                inputs.extend(self.dataset[hf_subset][split][col])
-                labels.extend(self.dataset[hf_subset][split][self.label_column_name])
+        if isinstance(self.input_column_name, str):
+            col_map = {self.metadata.modalities[0]: self.input_column_name}
         else:
-            inputs = self.dataset[split][col]
-            labels = self.dataset[split][self.label_column_name]
+            col_map = {col: col for col in self.input_column_name}
 
-        if isinstance(inputs[0], list):
-            inputs = [item for sublist in inputs for item in sublist]
-        if isinstance(labels[0], list):
+        if hf_subset:
+            ds = self.dataset[hf_subset][split]
+            col_inputs = {mod: ds[col] for mod, col in col_map.items()}
+            labels = ds[self.label_column_name]
+        elif compute_overall:
+            col_inputs = {mod: [] for mod in col_map}
+            labels = []
+            for subset in self.metadata.eval_langs:
+                ds = self.dataset[subset][split]
+                for mod, col in col_map.items():
+                    col_inputs[mod].extend(ds[col])
+                labels.extend(ds[self.label_column_name])
+        else:
+            ds = self.dataset[split]
+            col_inputs = {mod: ds[col] for mod, col in col_map.items()}
+            labels = ds[self.label_column_name]
+
+        for mod in col_inputs:
+            if col_inputs[mod] and isinstance(col_inputs[mod][0], list):
+                col_inputs[mod] = [
+                    item for sublist in col_inputs[mod] for item in sublist
+                ]
+        if labels and isinstance(labels[0], list):
             labels = [item for sublist in labels for item in sublist]
 
-        text_statistics, image_statistics, audio_statistics = None, None, None
-        if "image" in self.metadata.modalities:
-            image_statistics = calculate_image_statistics(inputs)
-
-        if "text" in self.metadata.modalities:
-            text_statistics = calculate_text_statistics(inputs)
-        if "audio" in self.metadata.modalities:
-            audio_statistics = calculate_audio_statistics(inputs)
-
-        label_statistics = calculate_label_statistics(labels)
-
+        modality_stats = calculate_single_input_modality_statistics(
+            col_inputs, max_workers=num_proc
+        )
         return ClusteringFastDescriptiveStatistics(
-            num_samples=len(inputs),
-            text_statistics=text_statistics,
-            image_statistics=image_statistics,
-            audio_statistics=audio_statistics,
-            labels_statistics=label_statistics,
+            num_samples=len(labels),
+            **modality_stats,
+            labels_statistics=calculate_label_statistics(labels),
         )
 
     def _push_dataset_to_hub(
         self,
         repo_name: str,
         num_proc: int | None = None,
+        **kwargs: Any,
     ) -> None:
         input_cols = (
             [self.input_column_name]
@@ -361,6 +343,7 @@ class AbsTaskClustering(AbsTask):
             repo_name,
             input_cols + [self.label_column_name],
             num_proc=num_proc,
+            **kwargs,
         )
 
 
@@ -407,7 +390,7 @@ def _convert_to_fast(
                     "The clusters are not sampled from the same distribution as they have different labels."
                 )
 
-            for l, s in zip(lab, sents):
+            for l, s in zip(lab, sents, strict=True):
                 if s not in sent_set:
                     labels.append(l)
                     sentences.append(s)

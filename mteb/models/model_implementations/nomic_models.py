@@ -3,23 +3,18 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-import torch
-import torch.nn.functional as F
-from packaging.version import Version
-
 from mteb.models.model_meta import ModelMeta, ScoringFunction
 from mteb.models.sentence_transformer_wrapper import SentenceTransformerEncoderWrapper
 from mteb.types import PromptType
 
 if TYPE_CHECKING:
+    import torch
     from torch.utils.data import DataLoader
 
     from mteb.abstasks.task_metadata import TaskMetadata
     from mteb.types import Array, BatchedInput
 
 logger = logging.getLogger(__name__)
-
-MODERN_BERT_TRANSFORMERS_MIN_VERSION = "4.48.0"
 
 
 class NomicWrapper(SentenceTransformerEncoderWrapper):
@@ -33,17 +28,7 @@ class NomicWrapper(SentenceTransformerEncoderWrapper):
         model_prompts: dict[str, str] | None = None,
         **kwargs: Any,
     ):
-        import transformers
-
         self.model_name = model_name
-        if model_name == "nomic-ai/modernbert-embed-base" and (
-            Version(transformers.__version__).release
-            < Version(MODERN_BERT_TRANSFORMERS_MIN_VERSION).release
-        ):
-            raise RuntimeError(
-                f"Current transformers version is {transformers.__version__} is lower than the required version"
-                f" {MODERN_BERT_TRANSFORMERS_MIN_VERSION}"
-            )
         super().__init__(
             model_name, revision, device=device, model_prompts=model_prompts, **kwargs
         )
@@ -63,6 +48,9 @@ class NomicWrapper(SentenceTransformerEncoderWrapper):
         **kwargs: Any,
     ) -> Array:
         # default to search_document if input_type and prompt_name are not provided
+        import torch
+        import torch.nn.functional as F
+
         prompt_name = (
             self.get_prompt_name(task_metadata, prompt_type)
             or PromptType.document.value
@@ -71,7 +59,7 @@ class NomicWrapper(SentenceTransformerEncoderWrapper):
 
         # normalization not applied to classification
         # https://github.com/nomic-ai/contrastors/blob/5f7b461e5a13b5636692d1c9f1141b27232fe966/src/contrastors/eval/mteb_eval/eval_mteb.py#L172
-        normalize = task_metadata not in (  # noqa: PLR6201
+        normalize = task_metadata.type not in (  # noqa: PLR6201
             "Classification",
             "MultilabelClassification",
             "PairClassification",
@@ -191,13 +179,16 @@ model_prompts = {
 }
 
 NOMIC_CITATION = """
-@misc{nussbaum2024nomic,
-      title={Nomic Embed: Training a Reproducible Long Context Text Embedder},
-      author={Zach Nussbaum and John X. Morris and Brandon Duderstadt and Andriy Mulyar},
-      year={2024},
-      eprint={2402.01613},
-      archivePrefix={arXiv},
-      primaryClass={cs.CL}
+@article{nussbaum_nomic_2025,
+  archiveprefix = {arXiv},
+  author = {Zach Nussbaum and John Xavier Morris and Andriy Mulyar and Brandon Duderstadt},
+  eprint = {2402.01613},
+  issn = {2835-8856},
+  journal = {Transactions on Machine Learning Research},
+  note = {Reproducibility Certification},
+  title = {Nomic Embed: Training a Reproducible Long Context Text Embedder},
+  url = {https://openreview.net/forum?id=IPmzyQSiQE},
+  year = {2025},
 }
 """
 
@@ -235,6 +226,7 @@ nomic_embed_v1_5 = ModelMeta(
     public_training_data=None,
     public_training_code="https://github.com/nomic-ai/contrastors/blob/5f7b461e5a13b5636692d1c9f1141b27232fe966/src/contrastors/configs/train/contrastive_finetune.yaml",
     training_datasets=nomic_training_data,
+    extra_requirements_groups=["nomic"],
 )
 
 nomic_embed_v1 = ModelMeta(
@@ -300,6 +292,7 @@ nomic_embed_v1_ablated = ModelMeta(
     public_training_code="https://github.com/nomic-ai/contrastors/blob/5f7b461e5a13b5636692d1c9f1141b27232fe966/src/contrastors/configs/train/contrastive_finetune.yaml",
     training_datasets=nomic_training_data,
     public_training_data=None,
+    extra_requirements_groups=["nomic"],
 )
 
 nomic_embed_v1_unsupervised = ModelMeta(
@@ -329,6 +322,7 @@ nomic_embed_v1_unsupervised = ModelMeta(
     public_training_code="https://github.com/nomic-ai/contrastors/blob/5f7b461e5a13b5636692d1c9f1141b27232fe966/src/contrastors/configs/train/contrastive_finetune.yaml",
     training_datasets=nomic_training_data,
     public_training_data=None,
+    extra_requirements_groups=["nomic"],
 )
 
 nomic_modern_bert_embed = ModelMeta(
@@ -338,6 +332,7 @@ nomic_modern_bert_embed = ModelMeta(
         model_prompts=model_prompts,
     ),
     name="nomic-ai/modernbert-embed-base",
+    extra_requirements_groups=["modernbert"],
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
@@ -359,13 +354,16 @@ nomic_modern_bert_embed = ModelMeta(
     superseded_by=None,
     training_datasets=nomic_training_data,
     public_training_data=None,
-    citation="""@misc{nussbaum2024nomic,
-      title={Nomic Embed: Training a Reproducible Long Context Text Embedder},
-      author={Zach Nussbaum and John X. Morris and Brandon Duderstadt and Andriy Mulyar},
-      year={2024},
-      eprint={2402.01613},
-      archivePrefix={arXiv},
-      primaryClass={cs.CL}
+    citation="""@article{nussbaum_nomic_2025,
+  archiveprefix = {arXiv},
+  author = {Zach Nussbaum and John Xavier Morris and Andriy Mulyar and Brandon Duderstadt},
+  eprint = {2402.01613},
+  issn = {2835-8856},
+  journal = {Transactions on Machine Learning Research},
+  note = {Reproducibility Certification},
+  title = {Nomic Embed: Training a Reproducible Long Context Text Embedder},
+  url = {https://openreview.net/forum?id=IPmzyQSiQE},
+  year = {2025},
 }""",
 )
 
@@ -499,7 +497,8 @@ nomic_embed_text_v2_moe = ModelMeta(
     public_training_code="https://github.com/nomic-ai/contrastors/blob/613ddfd37309e538cceadb05b1e6423e7b09f603/src/contrastors/configs/train/contrastive_finetune_moe.yaml",
     training_datasets=None,  # did not look into this further
     superseded_by=None,
-    citation="""@misc{nussbaum2025trainingsparsemixtureexperts,
+    extra_requirements_groups=["nomic"],
+    citation="""@misc{nussbaum_training_2025,
       title={Training Sparse Mixture Of Experts Text Embedding Models},
       author={Zach Nussbaum and Brandon Duderstadt},
       year={2025},
@@ -538,13 +537,13 @@ nomic_embed_code = ModelMeta(
     superseded_by=None,
     modalities=["text"],
     model_type=["dense"],
-    citation="""@misc{suresh2025cornstackhighqualitycontrastivedata,
-      title={CoRNStack: High-Quality Contrastive Data for Better Code Retrieval and Reranking},
-      author={Tarun Suresh and Revanth Gangi Reddy and Yifei Xu and Zach Nussbaum and Andriy Mulyar and Brandon Duderstadt and Heng Ji},
-      year={2025},
-      eprint={2412.01007},
-      archivePrefix={arXiv},
-      primaryClass={cs.CL},
-      url={https://arxiv.org/abs/2412.01007},
+    citation="""@inproceedings{suresh_cornstack_2025,
+  archiveprefix = {arXiv},
+  author = {Tarun Suresh and Revanth Gangi Reddy and Yifei Xu and Zach Nussbaum and Andriy Mulyar and Brandon Duderstadt and Heng Ji},
+  booktitle = {The Thirteenth International Conference on Learning Representations},
+  eprint = {2412.01007},
+  title = {Co{RNS}tack: High-Quality Contrastive Data for Better Code Retrieval and Reranking},
+  url = {https://openreview.net/forum?id=iyJOUELYir},
+  year = {2025},
 }""",
 )

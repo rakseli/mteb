@@ -7,7 +7,7 @@ from mteb.abstasks.task_metadata import TaskMetadata
 class SomethingSomethingV2Classification(AbsTaskClassification):
     metadata = TaskMetadata(
         name="SomethingSomethingV2Classification",
-        description="Something-Something V2 contains 220,847 short video clips of humans performing pre-defined basic actions with everyday objects. This subset of 5,444 clips is used for action classification into 174 fine-grained categories.",
+        description="Something-Something V2 contains 220,847 short video clips of humans performing pre-defined basic actions with everyday objects. This subset of 5,444 clips is used for action classification into 174 fine-grained categories. Used the official validation as test, capped at 32 per class across 174 classes (~5,444 examples).",
         reference="https://developer.qualcomm.com/software/ai-datasets/something-something",
         dataset={
             "path": "mteb/SomethingSomethingV2",
@@ -22,7 +22,7 @@ class SomethingSomethingV2Classification(AbsTaskClassification):
             "2017-06-01",
             "2017-12-31",
         ),
-        domains=["Scene"],
+        domains=["Activity"],
         task_subtypes=["Activity recognition"],
         license="not specified",
         annotations_creators="human-annotated",
@@ -31,7 +31,7 @@ class SomethingSomethingV2Classification(AbsTaskClassification):
         sample_creation="found",
         is_beta=True,
         bibtex_citation=r"""
-@inproceedings{goyal2017something,
+@inproceedings{goyal_something_2017,
   author = {Goyal, Raghav and Ebrahimi Kahou, Samira and Michalski, Vincent and Materzy{\'n}ska, Joanna and Westphal, Susanne and Kim, Heuna and Haenel, Valentin and Fruend, Ingo and Yianilos, Peter and Mueller-Freitag, Moritz and Hoppe, Florian and Thurau, Christian and Bax, Ingo and Memisevic, Roland},
   booktitle = {2017 IEEE International Conference on Computer Vision (ICCV)},
   doi = {10.1109/ICCV.2017.622},

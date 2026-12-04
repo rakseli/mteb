@@ -4,13 +4,17 @@ import os
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 import pytest
+from packaging.version import Version
 
 import mteb
 from mteb import Benchmark
 from mteb.cache import ResultCache
 from mteb.cli.generate_model_card import generate_model_card
-from mteb.results import BenchmarkResults, ModelResult
+from mteb.results import BenchmarkResults, ModelResult, TaskResult
+
+_POLARS_TOO_OLD = Version(pl.__version__) < Version("1.40.0")
 
 
 @pytest.fixture
@@ -26,6 +30,7 @@ def benchmark_results(cache_path: Path) -> BenchmarkResults:
     return mteb.load_results(download_latest=False, require_model_meta=False)
 
 
+@pytest.mark.core
 def test_indexing(benchmark_results: BenchmarkResults) -> None:
     model_res = benchmark_results.model_results[0]
     assert isinstance(model_res, ModelResult), (
@@ -33,6 +38,7 @@ def test_indexing(benchmark_results: BenchmarkResults) -> None:
     )
 
 
+@pytest.mark.core
 def test_select_models(benchmark_results: BenchmarkResults) -> None:
     model_name = "sentence-transformers/all-MiniLM-L6-v2"
     bench_res = benchmark_results.select_models([model_name])
@@ -61,6 +67,7 @@ def test_select_models(benchmark_results: BenchmarkResults) -> None:
     assert len(bench_res.model_results) == 1  # only one revision
 
 
+@pytest.mark.core
 def test_select_tasks(benchmark_results: BenchmarkResults) -> None:
     tasks = [mteb.get_task("STS12")]
     bench_res = benchmark_results.select_tasks(tasks=tasks)
@@ -70,6 +77,35 @@ def test_select_tasks(benchmark_results: BenchmarkResults) -> None:
     assert task_names[0] == "STS12"
 
 
+def test_select_tasks_preserves_model_meta(tmp_path: Path) -> None:
+    """`select_tasks` must not drop `model_meta` (and with it, experiment identity).
+
+    Regression test: `select_tasks`/`_filter_tasks` reconstructed a new
+    `ModelResult` via `model_construct` without passing `model_meta`
+    through, silently dropping any experiment row's `experiment_kwargs`.
+    """
+    from mteb.mocks.mock_tasks import MockRetrievalTask
+
+    model_name = "mteb/baseline-random-encoder"
+    task = MockRetrievalTask()
+    cache = mteb.ResultCache(tmp_path)
+
+    model = mteb.get_model(model_name, a="test")
+    mteb.evaluate(model, task, cache=cache)
+
+    from mteb.cache import LoadExperimentEnum
+
+    results = cache.load_results(load_experiments=LoadExperimentEnum.MATCH_NAME)
+    model_res = results.model_results[0]
+    assert model_res.model_meta is not None
+    assert model_res.model_meta.experiment_kwargs == {"a": "test"}
+
+    filtered = model_res.select_tasks([task])
+    assert filtered.model_meta is not None
+    assert filtered.model_meta.experiment_kwargs == {"a": "test"}
+
+
+@pytest.mark.core
 def test_join_revisions(benchmark_results: BenchmarkResults) -> None:
     model_name = "sentence-transformers/all-MiniLM-L6-v2"
     bench_res = benchmark_results.select_models([model_name])
@@ -85,6 +121,7 @@ def test_join_revisions(benchmark_results: BenchmarkResults) -> None:
     assert revision == mteb.get_model_meta(model_name).revision
 
 
+@pytest.mark.core
 def test_to_dataframe(
     benchmark_results: BenchmarkResults,
 ) -> None:
@@ -147,27 +184,30 @@ def test_to_dataframe(
     )
 
 
+@pytest.mark.core
 def test_utility_properties(
     benchmark_results: BenchmarkResults,
 ) -> None:
     br = benchmark_results
-    assert isinstance(br.task_names, list) and isinstance(br.task_names[0], str)
-    assert (
-        isinstance(br.languages, list)
-        and isinstance(br.languages[0], str)
-        and "eng" in br.languages
-    )
-    assert isinstance(br.model_names, list) and isinstance(br.model_names[0], str)
-    assert (
-        isinstance(br.model_revisions, list)
-        and isinstance(br.model_revisions[0], dict)
-        and "model_name" in br.model_revisions[0]
-        and "revision" in br.model_revisions[0]
-    )
-    assert isinstance(br.task_types, list) and isinstance(br.task_types[0], str)
-    assert isinstance(br.domains, list) and isinstance(br.domains[0], str)
+    assert isinstance(br.task_names, list)
+    assert isinstance(br.task_names[0], str)
+    assert isinstance(br.languages, list)
+    assert isinstance(br.languages[0], str)
+    assert "eng" in br.languages
+    assert isinstance(br.model_names, list)
+    assert isinstance(br.model_names[0], str)
+    assert isinstance(br.model_revisions, list)
+    assert isinstance(br.model_revisions[0], dict)
+    assert "model_name" in br.model_revisions[0]
+    assert "revision" in br.model_revisions[0]
+    assert isinstance(br.task_types, list)
+    assert isinstance(br.task_types[0], str)
+    assert isinstance(br.domains, list)
+    assert isinstance(br.domains[0], str)
 
 
+@pytest.mark.core
+@pytest.mark.skipif(_POLARS_TOO_OLD, reason="requires polars >= 1.40.0")
 def test_benchmark_results(cache_path: Path) -> None:
     cache = ResultCache(cache_path)
     bench = Benchmark(
@@ -191,9 +231,159 @@ def test_benchmark_results(cache_path: Path) -> None:
     assert "Classification" in df.columns
     assert "Retrieval" in df.columns
     assert df.shape[0] == 2
-    assert df.at[0, "Mean (Task)"] == pytest.approx(0.616616)
+    assert df.loc[0, "Mean (Task)"] == pytest.approx(0.616616)
 
 
+@pytest.mark.core
+@pytest.mark.skipif(_POLARS_TOO_OLD, reason="requires polars >= 1.40.0")
+def test_benchmark_results_model_filters_keep_benchmark(cache_path: Path) -> None:
+    cache = ResultCache(cache_path)
+    bench = Benchmark(
+        name="MockBenchmark",
+        tasks=mteb.get_tasks(
+            [
+                "NanoSCIDOCSRetrieval",
+                "Banking77Classification",
+            ],
+        ),
+    )
+    results = cache.load_results(tasks=bench)
+    model_name = "sentence-transformers/all-MiniLM-L6-v2"
+
+    for filtered in [
+        results.select_models([model_name]),
+        results._filter_models(model_names=[model_name]),
+    ]:
+        assert filtered.benchmark is bench
+        df = filtered.get_benchmark_result()
+        assert df.shape[0] == 1
+        assert df.loc[0, "Mean (Task)"] == pytest.approx(0.616616)
+
+
+@pytest.mark.parametrize(
+    ("other_version", "expected_revision"),
+    [
+        ("1.0.0", "resumed"),  # the range is newer
+        ("2.25.0", "other"),  # part of the range is older
+    ],
+)
+def test_join_revisions_compares_version_ranges(
+    other_version: str, expected_revision: str
+) -> None:
+    """A run resumed with a newer mteb stores a version range, which has to be compared like a single version."""
+
+    def _model_result(revision: str, version: str) -> ModelResult:
+        task_result = TaskResult(
+            dataset_revision="1",
+            task_name="NFCorpus",
+            mteb_version=version,
+            scores={
+                "test": [
+                    {
+                        "hf_subset": "default",
+                        "languages": ["eng-Latn"],
+                        "main_score": 0.5,
+                        "mteb_version": version.rsplit("-", maxsplit=1)[-1],
+                    }
+                ]
+            },
+            evaluation_time=1.0,
+        )
+        return ModelResult(
+            model_name="org/model-not-in-registry",
+            model_revision=revision,
+            task_results=[task_result],
+        )
+
+    results = BenchmarkResults(
+        model_results=[
+            _model_result("other", other_version),
+            _model_result("resumed", "2.20.0-2.27.0"),
+        ]
+    )
+
+    joined = results.join_revisions()
+
+    assert [m.model_revision for m in joined.model_results] == [expected_revision]
+
+
+def test_get_aggregated_scores_without_benchmark_joins_model_parts() -> None:
+    """Parts of a model kept from two revisions are combined, and an experiment stays apart."""
+
+    def _model_result(
+        revision: str, task_name: str, score: float, experiment_name: str | None = None
+    ) -> ModelResult:
+        task_result = TaskResult(
+            dataset_revision="1",
+            task_name=task_name,
+            mteb_version="2.27.0",
+            scores={
+                "test": [
+                    {
+                        "hf_subset": "default",
+                        "languages": ["eng-Latn"],
+                        "main_score": score,
+                    }
+                ]
+            },
+            evaluation_time=1.0,
+        )
+        return ModelResult(
+            model_name="org/model-not-in-registry",
+            model_revision=revision,
+            experiment_name=experiment_name,
+            task_results=[task_result],
+        )
+
+    results = BenchmarkResults(
+        model_results=[
+            _model_result("first", "NFCorpus", 0.2),
+            _model_result("second", "Banking77Classification", 0.8),
+            _model_result("first", "NFCorpus", 0.6, experiment_name="normalize_False"),
+        ]
+    )
+
+    scores = results.get_aggregated_scores()
+
+    assert scores == {
+        "org/model-not-in-registry": {
+            "Mean(Task)": pytest.approx(0.5),
+            "Mean(TaskType)": pytest.approx(0.5),
+        },
+        "org/model-not-in-registry (normalize_False)": {
+            "Mean(Task)": pytest.approx(0.6),
+            "Mean(TaskType)": pytest.approx(0.6),
+        },
+    }
+
+
+@pytest.mark.skipif(_POLARS_TOO_OLD, reason="requires polars >= 1.40.0")
+def test_join_revisions_keeps_benchmark(cache_path: Path) -> None:
+    cache = ResultCache(cache_path)
+    bench = Benchmark(
+        name="MockBenchmark",
+        tasks=mteb.get_tasks(
+            [
+                "NanoSCIDOCSRetrieval",
+                "Banking77Classification",
+            ],
+        ),
+    )
+    results = cache.load_results(tasks=bench)
+    model_name = "sentence-transformers/all-MiniLM-L6-v2"
+
+    joined = results.select_models([model_name]).join_revisions()
+    assert joined.benchmark is bench
+    df = joined.get_benchmark_result()
+    assert df.shape[0] == 1
+    assert df.loc[0, "Mean (Task)"] == pytest.approx(0.616616)
+
+    # the early return for results without any task results keeps it as well
+    empty = results.select_models(["no-such-model"]).join_revisions()
+    assert empty.benchmark is bench
+
+
+@pytest.mark.skipif(_POLARS_TOO_OLD, reason="requires polars >= 1.40.0")
 def test_generate_model_card_with_table_and_benchmarks(
     cache_path: Path, tmp_path: Path
 ) -> None:
@@ -227,11 +417,11 @@ def test_generate_model_card_with_table_and_benchmarks(
     assert output_path.exists(), "Model card file not created"
     assert output_path.stat().st_size > 0, "Model card file is empty"
 
-    with output_path.open("r") as f:
+    with output_path.open("r", encoding="utf-8") as f:
         output_content = f.read()
 
     assert golden_file.exists(), f"Golden file not found: {golden_file}"
-    with golden_file.open("r") as f:
+    with golden_file.open("r", encoding="utf-8") as f:
         golden_content = f.read()
 
     def extract_table(content: str) -> list[str]:
@@ -291,8 +481,133 @@ def test_generate_model_card_with_table_and_benchmarks(
 
     # Compare each data row
     for i, (output_row, golden_row) in enumerate(
-        zip(output_data_rows, golden_data_rows)
+        zip(output_data_rows, golden_data_rows, strict=True)
     ):
         assert output_row == golden_row, (
             f"Row {i} doesn't match.\nExpected: {golden_row}\nGot: {output_row}"
         )
+
+
+def test_aggregate_scores_preserve_colliding_experiment_labels(
+    benchmark_results: BenchmarkResults,
+):
+    base = benchmark_results.select_models(
+        ["mteb/baseline-random-encoder"]
+    ).model_results[0]
+    meta = mteb.get_model_meta(base.model_name)
+    runs = []
+    for kwargs in ({"a": "x, b=y"}, {"a": "x", "b": "y"}):
+        experiment = meta.model_copy(update={"experiment_kwargs": kwargs})
+        runs.append(
+            base.model_copy(
+                update={
+                    "model_meta": experiment,
+                    "experiment_name": experiment.experiment_name,
+                }
+            )
+        )
+    scores = BenchmarkResults(model_results=runs).get_aggregated_scores()
+    assert len(scores) == 2
+    assert f"{base.model_name} (a=x, b=y)" in scores
+
+
+@pytest.mark.parametrize("include_model_revision", [False, True])
+def test_dataframe_exports_each_experiment(include_model_revision):
+    model = "mteb/baseline-random-encoder"
+    runs = []
+    for experiment, score in [(None, 0.2), ("named", 0.8)]:
+        result = TaskResult(
+            dataset_revision="1",
+            task_name="SciFact",
+            mteb_version="2.27.0",
+            scores={
+                "test": [
+                    {
+                        "hf_subset": "default",
+                        "main_score": score,
+                        "languages": ["eng-Latn"],
+                    }
+                ]
+            },
+            evaluation_time=1.0,
+        )
+        runs.append(
+            ModelResult(
+                model_name=model,
+                model_revision="rev",
+                experiment_name=experiment,
+                task_results=[result],
+            )
+        )
+    results = BenchmarkResults(model_results=runs)
+    long = results.to_dataframe(
+        include_model_revision=include_model_revision, format="long"
+    )
+    assert dict(zip(long["experiment_id"], long["score"], strict=True)) == {
+        "": 0.2,
+        "named": 0.8,
+    }
+    wide = results.to_dataframe(include_model_revision=include_model_revision)
+    key = (model, "rev") if include_model_revision else (model,)
+    assert wide[(*key, "")].item() == 0.2
+    assert wide[(*key, "named")].item() == 0.8
+
+
+@pytest.mark.parametrize("include_model_revision", [False, True])
+def test_to_dataframe_nulls_partly_evaluated_tasks(
+    benchmark_results: BenchmarkResults, include_model_revision: bool
+):
+    # In the mock cache all-MiniLM-L6-v2 has no test/catalan score for this task.
+    partial = "sentence-transformers/all-MiniLM-L6-v2"
+    full = "mteb/baseline-random-encoder"
+    task = mteb.get_task("CataloniaTweetClassification")
+    results = (
+        benchmark_results.select_models([partial, full])
+        .join_revisions()
+        .select_tasks([task])
+    )
+
+    def scores(
+        level: str, by: tuple[str, ...] = (), aggregation_fn=None
+    ) -> dict[tuple[str, ...], float]:
+        df = results.to_dataframe(
+            aggregation_level=level,
+            aggregation_fn=aggregation_fn,
+            include_model_revision=include_model_revision,
+            format="long",
+        )
+        rows = df[["model_name", *by, "score"]].itertuples(index=False)
+        return {tuple(keys): score for *keys, score in rows}
+
+    task_scores = scores("task")
+    assert pd.isna(task_scores[(partial,)])
+    assert task_scores[(full,)] == pytest.approx(0.3373515)
+
+    split_scores = scores("split", by=("split",))
+    assert pd.isna(split_scores[(partial, "test")])
+    assert split_scores[(partial, "validation")] == pytest.approx(0.444954)
+
+    language_scores = scores("language", by=("language",))
+    assert pd.isna(language_scores[(partial, "cat-Latn")])
+    assert pd.isna(language_scores[(partial, "spa-Latn")])
+    assert language_scores[(full, "cat-Latn")] == pytest.approx(0.339179)
+
+    # A custom aggregation still gets every score, missing ones included.
+    custom = scores("task", aggregation_fn=lambda task_scores: task_scores.mean())
+    assert custom[(partial,)] == pytest.approx(0.451613)
+
+
+@pytest.mark.parametrize("aggregation_level", ["task", "language"])
+def test_to_dataframe_wide_keeps_partly_evaluated_models(
+    benchmark_results: BenchmarkResults, aggregation_level: str
+):
+    partial = "sentence-transformers/all-MiniLM-L6-v2"
+    task = mteb.get_task("CataloniaTweetClassification")
+    results = (
+        benchmark_results.select_models([partial]).join_revisions().select_tasks([task])
+    )
+
+    df = results.to_dataframe(aggregation_level=aggregation_level)
+
+    assert len(df) > 0
+    assert df[partial].isna().all()

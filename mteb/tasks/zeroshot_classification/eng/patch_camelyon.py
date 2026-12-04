@@ -32,7 +32,7 @@ class PatchCamelyonZeroShotClassification(AbsTaskZeroShotClassification):
         modalities=["image", "text"],
         sample_creation="created",
         bibtex_citation=r"""
-@inproceedings{10.1007/978-3-030-00934-2_24,
+@inproceedings{veeling_rotation_2018,
   address = {Cham},
   author = {Veeling, Bastiaan S.
 and Linmans, Jasper
@@ -58,7 +58,7 @@ and Fichtinger, Gabor},
 
     def get_candidate_labels(self) -> list[str]:  # noqa: PLR6301
         path = Path(__file__).parent / "templates" / "PatchCamelyon_labels.txt"
-        with path.open() as f:
+        with path.open(encoding="utf-8") as f:
             labels = f.readlines()
 
         return [f"histopathology image of {c}" for c in labels]

@@ -4,13 +4,12 @@ import logging
 import tempfile
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast, overload
 
 import huggingface_hub
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field
-from typing_extensions import overload
+from pydantic import BaseModel, ConfigDict
 
 from mteb._hf_integration.eval_result_model import (
     HFEvalResult,
@@ -18,22 +17,23 @@ from mteb._hf_integration.eval_result_model import (
     HFEvalResults,
     HFEvalResultSource,
 )
-from mteb.types import Modalities
+from mteb.benchmarks import Benchmark
+from mteb.models.model_meta import ModelMeta, _serialize_experiment_kwargs_to_name
 
 from .task_result import TaskError, TaskResult
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Sequence
 
     from mteb.abstasks.abstask import AbsTask
     from mteb.abstasks.task_metadata import (
         TaskDomain,
         TaskType,
     )
-    from mteb.benchmarks import Benchmark
     from mteb.types import (
         ISOLanguage,
         ISOLanguageScript,
+        Modalities,
         Score,
         ScoresDict,
         SplitName,
@@ -47,9 +47,27 @@ def _aggregate_and_pivot(
     df: pd.DataFrame,
     columns: list[str],
     aggregation_level: Literal["subset", "split", "task", "language"],
-    format: Literal["wide", "long"],
-    aggregation_fn: Callable[[list[Score]], Any] | None,
+    output_format: Literal["wide", "long"],
+    aggregation_fn: Callable[[list[Score]], Any] | str | None,
 ) -> pd.DataFrame:
+    if aggregation_fn is None and aggregation_level != "subset":
+        # A (split, subset) without a result has a NaN score. Mask the rest of
+        # its task (its split, for "split") too, so the task gets NaN instead
+        # of the mean of the scores it has and a language mean skips it, like
+        # the leaderboard tables (#5101).
+        task_keys = (
+            ["task_name", "split"] if aggregation_level == "split" else ["task_name"]
+        )
+        incomplete = (
+            df["score"]
+            .isna()
+            .groupby(
+                [df[c] for c in [*columns, *task_keys]], dropna=False, observed=True
+            )
+            .transform("any")
+        )
+        df = df.assign(score=df["score"].mask(incomplete))
+
     if aggregation_level == "subset":
         index_columns = ["task_name", "split", "subset"]
 
@@ -57,7 +75,8 @@ def _aggregate_and_pivot(
         index_columns = ["task_name", "split"]
 
     elif aggregation_level == "task":
-        index_columns = ["task_name"]
+        extra = ["is_public"] if "is_public" in df.columns else []
+        index_columns = ["task_name"] + extra
 
     elif aggregation_level == "language":
         index_columns = ["language"]
@@ -66,22 +85,36 @@ def _aggregate_and_pivot(
         )  # each language in its own row before aggregation
 
     # perform aggregation
-    if aggregation_fn is None:
-        aggregation_fn = np.mean
+    # Pass "mean" string rather than np.mean to avoid a pandas FutureWarning:
+    aggregation_fn_pandas = "mean" if aggregation_fn is None else aggregation_fn
 
-    if format == "wide":
-        return df.pivot_table(
-            index=index_columns,
-            columns=columns,
-            values="score",
-            aggfunc=aggregation_fn,  # type: ignore[arg-type]
-        ).reset_index()
-    elif format == "long":
-        return (
-            df.groupby(columns + index_columns)
-            .agg(score=("score", aggregation_fn))
+    if aggregation_level == "language":
+        # Aggregate within each task first, so tasks with more splits or subsets
+        # don't weigh more in a language's score.
+        df = (
+            df.groupby(columns + index_columns + ["task_name"], observed=True)
+            .agg(score=("score", aggregation_fn_pandas))
             .reset_index()
         )
+
+    if output_format == "wide":
+        # Not pivot_table: it drops rows and columns where every score is NaN,
+        # which would remove partly evaluated models and tasks from the table.
+        return (
+            df.groupby(index_columns + columns, observed=True)["score"]  # noqa: PD010
+            .agg(aggregation_fn_pandas)
+            .unstack(columns)
+            .reset_index()
+        )
+    if output_format == "long":
+        return (
+            df.groupby(columns + index_columns, observed=True)
+            .agg(score=("score", aggregation_fn_pandas))
+            .reset_index()
+        )
+    raise ValueError(
+        f"Unknown output_format {output_format!r}, expected 'wide' or 'long'."
+    )
 
 
 class ModelResult(BaseModel):
@@ -96,9 +129,6 @@ class ModelResult(BaseModel):
     model_name: str
     model_revision: str | None
     task_results: list[TaskResult]
-    default_modalities: list[Modalities] = Field(
-        default_factory=lambda: [cast("Modalities", "text")], alias="modalities"
-    )
     model_config = (
         ConfigDict(  # to free up the name model_* which is otherwise protected
             protected_namespaces=(),
@@ -106,6 +136,7 @@ class ModelResult(BaseModel):
     )
     exceptions: list[TaskError] | None = None
     experiment_name: str | None = None
+    model_meta: ModelMeta | None = None
 
     def __repr__(self) -> str:
         n_entries = len(self.task_results)
@@ -153,7 +184,7 @@ class ModelResult(BaseModel):
             if (task_types is not None) and (task_result.task_type not in task_types):
                 continue
             if modalities is not None:
-                task_modalities = getattr(task_result, "modalities", [])
+                task_modalities = task_result.modalities
                 if not any(modality in task_modalities for modality in modalities):
                     continue
             if (is_public is not None) and (task_result.is_public is not is_public):
@@ -164,6 +195,7 @@ class ModelResult(BaseModel):
             model_revision=self.model_revision,
             task_results=new_task_results,
             experiment_name=self.experiment_name,
+            model_meta=self.model_meta,
         )
 
     def select_tasks(self, tasks: Iterable[AbsTask]) -> ModelResult:
@@ -183,6 +215,7 @@ class ModelResult(BaseModel):
             model_revision=self.model_revision,
             task_results=new_task_results,
             experiment_name=self.experiment_name,
+            model_meta=self.model_meta,
         )
 
     @overload
@@ -194,8 +227,8 @@ class ModelResult(BaseModel):
         scripts: list[ISOLanguageScript] | None = None,
         getter: Callable[[ScoresDict], Score] | None = None,
         aggregation: Callable[[list[Score]], Any] | None = None,
-        format: Literal["wide"] = "wide",
-    ) -> dict: ...
+        output_format: Literal["wide"] = "wide",
+    ) -> dict[str, float]: ...
 
     @overload
     def _get_scores(
@@ -206,8 +239,8 @@ class ModelResult(BaseModel):
         scripts: list[ISOLanguageScript] | None = None,
         getter: Callable[[ScoresDict], Score] | None = None,
         aggregation: Callable[[list[Score]], Any] | None = None,
-        format: Literal["long"] = "long",
-    ) -> list: ...
+        output_format: Literal["long"] = "long",
+    ) -> list[dict[str, str | float | None]]: ...
 
     def _get_scores(
         self,
@@ -217,8 +250,8 @@ class ModelResult(BaseModel):
         scripts: list[ISOLanguageScript] | None = None,
         getter: Callable[[ScoresDict], Score] | None = None,
         aggregation: Callable[[list[Score]], Any] | None = None,
-        format: Literal["wide", "long"] = "wide",
-    ) -> dict | list:
+        output_format: Literal["wide", "long"] = "wide",
+    ) -> dict[str, float] | list[dict[str, str | float | None]]:
         if (getter is not None) or (aggregation is not None) or (scripts is not None):
             use_fast = False
             getter = (
@@ -230,7 +263,7 @@ class ModelResult(BaseModel):
         aggregation = cast("Callable[[list[Score]], Any]", aggregation)
         getter = cast("Callable[[ScoresDict], Score]", getter)
 
-        if format == "wide":
+        if output_format == "wide":
             scores = {}
             for res in self.task_results:
                 try:
@@ -249,10 +282,11 @@ class ModelResult(BaseModel):
                         )
                 except Exception as e:
                     warnings.warn(
-                        f"Couldn't get scores for {res.task_name} due to {e}."
+                        f"Couldn't get scores for {res.task_name} due to {e}.",
+                        stacklevel=2,
                     )
             return scores
-        if format == "long":
+        if output_format == "long":
             entries = []
             for task_res in self.task_results:
                 try:
@@ -282,9 +316,13 @@ class ModelResult(BaseModel):
                     entries.append(entry)
                 except Exception as e:
                     warnings.warn(
-                        f"Couldn't get scores for {task_res.task_name} due to {e}."
+                        f"Couldn't get scores for {task_res.task_name} due to {e}.",
+                        stacklevel=2,
                     )
             return entries
+        raise ValueError(
+            f"Unknown output_format {output_format!r}, expected 'wide' or 'long'."
+        )
 
     def _get_score_for_table(self) -> list[dict[str, str | float | list[str]]]:
         scores_data = []
@@ -309,9 +347,9 @@ class ModelResult(BaseModel):
     def to_dataframe(
         self,
         aggregation_level: Literal["subset", "split", "task"] = "task",
-        aggregation_fn: Callable[[list[Score]], Any] | None = None,
+        aggregation_fn: Callable[[list[Score]], Any] | str | None = None,
         include_model_revision: bool = False,
-        format: Literal["wide", "long"] = "wide",
+        format: Literal["wide", "long"] = "wide",  # noqa: A002  # public API, renaming would break callers
     ) -> pd.DataFrame:
         """Get a DataFrame with the scores for all models and tasks.
 
@@ -333,7 +371,10 @@ class ModelResult(BaseModel):
                 - "subset"/None: No aggregation will be done. The DataFrame will have one row per model, task, split and subset.
                 - "split": Aggregates the scores by split. The DataFrame will have one row per model, task and split.
                 - "task": Aggregates the scores by task. The DataFrame will have one row per model and task.
-            aggregation_fn: The function to use for aggregation. If None, the mean will be used.
+            aggregation_fn: The function to use for aggregation. If None, the mean will be used, and a task (or a
+                split for "split") with a missing score is NaN instead of the mean of the scores it has. A score is
+                missing when it is NaN, like the splits and subsets that `select_tasks` adds for results that
+                don't have them.
             include_model_revision: If True, the model revision will be included in the DataFrame. If False, it will be excluded.
             format: The format of the DataFrame. Can be one of:
                 - "wide": The DataFrame will be of shape (number of tasks, number of models). Scores will be in the cells.
@@ -347,7 +388,7 @@ class ModelResult(BaseModel):
         if not scores_data:
             msg = "No scores data available. Returning empty DataFrame."
             logger.warning(msg)
-            warnings.warn(msg)
+            warnings.warn(msg, stacklevel=2)
             return pd.DataFrame()
 
         # Create DataFrame
@@ -363,7 +404,7 @@ class ModelResult(BaseModel):
             df,
             columns=_columns,
             aggregation_level=aggregation_level,
-            format=format,
+            output_format=format,
             aggregation_fn=aggregation_fn,
         )
 
@@ -373,7 +414,7 @@ class ModelResult(BaseModel):
     def __iter__(self) -> Iterable[TaskResult]:  # type: ignore[override]
         return iter(self.task_results)
 
-    def __getitem__(self, index) -> TaskResult:
+    def __getitem__(self, index: int) -> TaskResult:
         return self.task_results[index]
 
     def __len__(self) -> int:
@@ -381,7 +422,7 @@ class ModelResult(BaseModel):
 
     @property
     def languages(self) -> list[str]:
-        """Get all languages in the model results.
+        """All languages in the model results.
 
         Returns:
             A list of languages in the model results.
@@ -393,7 +434,7 @@ class ModelResult(BaseModel):
 
     @property
     def domains(self) -> list[str]:
-        """Get all domains in the model results.
+        """All domains in the model results.
 
         Returns:
             A list of domains in the model results.
@@ -406,7 +447,7 @@ class ModelResult(BaseModel):
 
     @property
     def task_types(self) -> list[str]:
-        """Get all task types in the model results.
+        """All task types in the model results.
 
         Returns:
             A list of task types in the model results.
@@ -415,7 +456,7 @@ class ModelResult(BaseModel):
 
     @property
     def task_names(self) -> list[str]:
-        """Get all task names in the model results.
+        """All task names in the model results.
 
         Returns:
             A list of task names in the model results.
@@ -424,17 +465,16 @@ class ModelResult(BaseModel):
 
     @property
     def modalities(self) -> list[Modalities]:
-        """Get all modalities in the task results.
+        """All modalities in the task results.
 
         Returns:
             A list of modalities in the task results.
         """
         mods: list[Modalities] = []
         for task_res in self.task_results:
-            task_modalities = getattr(task_res, "modalities", [])
-            mods.extend(task_modalities)
+            mods.extend(task_res.modalities)
         if not mods:
-            mods = self.default_modalities
+            mods = ["text"]
         return list(set(mods))
 
     def to_disk(self, path: Path) -> None:
@@ -443,7 +483,7 @@ class ModelResult(BaseModel):
         Args:
             path: The path to the file to save.
         """
-        with path.open("w") as f:  # noqa: PLW1514
+        with path.open("w", encoding="utf-8") as f:
             f.write(self.model_dump_json(indent=2))
 
     @classmethod
@@ -463,8 +503,9 @@ class ModelResult(BaseModel):
         self,
         user: str | None = None,
         *,
-        benchmark: Benchmark | None = None,
+        benchmark: Benchmark | Sequence[Benchmark] | None = None,
         create_pr: bool = False,
+        raise_error: bool = False,
     ) -> None:
         """Push the model results to the Hugging Face Hub.
 
@@ -472,25 +513,42 @@ class ModelResult(BaseModel):
             user: The user or organization of results source.
             benchmark: Whether to push the benchmark results.
             create_pr: Whether to create a pull request
+            raise_error: Whether to push results if model have missing scores.
         """
-        benchmark_result = None
+        benchmark_results: None | list[HFEvalResult] = None
+        benchmarks: None | Sequence[Benchmark] = None
         if benchmark is not None:
-            benchmark_score = benchmark._get_model_score(self)["Mean(Task)"]
-            benchmark_result = HFEvalResult(
-                dataset=HFEvalResultDataset(
-                    id=benchmark.benchmark_hf_repo,
-                    task_id=benchmark.name,
-                    revision="1",
-                ),
-                value=benchmark_score,
-                date=None,
-                notes="Obtained using MTEB",
-                source=HFEvalResultSource(
-                    url="https://github.com/embeddings-benchmark/mteb/",
-                    user=user,
-                    name="Obtained using MTEB",
-                ),
-            )
+            benchmark_results = []
+            benchmarks = [benchmark] if isinstance(benchmark, Benchmark) else benchmark
+            for cur_benchmark in benchmarks:
+                try:
+                    benchmark_score = cur_benchmark._get_model_score(self).get(
+                        "Mean(Task)"
+                    )
+                except ValueError:
+                    if raise_error:
+                        raise
+                    logger.warning(
+                        f"Model {self.model_name} have missing scores on {cur_benchmark.name}. Skipping it"
+                    )
+                    benchmark_score = None
+                benchmark_results.append(
+                    HFEvalResult(
+                        dataset=HFEvalResultDataset(
+                            id=cur_benchmark.benchmark_hf_repo,
+                            task_id=cur_benchmark.name,
+                            revision="1",
+                        ),
+                        value=benchmark_score,
+                        date=None,
+                        notes="Obtained using MTEB",
+                        source=HFEvalResultSource(
+                            url="https://github.com/embeddings-benchmark/mteb/",
+                            user=user,
+                            name="Obtained using MTEB",
+                        ),
+                    )
+                )
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir)
             for task_result in self.task_results:
@@ -500,13 +558,20 @@ class ModelResult(BaseModel):
                 ) as f:
                     f.write(task_results.to_yaml())
 
-            if (
-                benchmark_result is not None
-                and benchmark is not None
-                and benchmark.name is not None
-            ):
-                with (path / f"{benchmark.name}.yaml").open("w", encoding="utf-8") as f:
-                    f.write(HFEvalResults.model_validate([benchmark_result]).to_yaml())
+            if benchmark_results is not None and benchmarks is not None:
+                for cur_benchmark, benchmark_result in zip(
+                    benchmarks, benchmark_results, strict=True
+                ):
+                    if cur_benchmark.name is None:
+                        raise ValueError(
+                            f"Benchmark {cur_benchmark} doesn't have name."
+                        )
+                    with (path / f"{cur_benchmark.name}.yaml").open(
+                        "w", encoding="utf-8"
+                    ) as f:
+                        f.write(
+                            HFEvalResults.model_validate([benchmark_result]).to_yaml()
+                        )
 
             huggingface_hub.upload_folder(
                 repo_id=self.model_name,
@@ -516,3 +581,56 @@ class ModelResult(BaseModel):
                 commit_message=f"Add evaluation results for model {self.model_name} revision {self.model_revision}",
                 create_pr=create_pr,
             )
+
+
+def _join_model_parts(model_results: Iterable[ModelResult]) -> dict[str, ModelResult]:
+    """Combine the parts of each model and experiment into one `ModelResult`.
+
+    `BenchmarkResults.join_revisions` returns one `ModelResult` per revision, so a
+    model whose task results were kept from several revisions comes back in parts.
+
+    Returns:
+        The combined results, keyed by model name for default runs and by
+        `"<model name> (<experiment name>)"` for experiments.
+    """
+    joined: dict[tuple[str, str | None], ModelResult] = {}
+    for part in model_results:
+        key = (part.model_name, part.experiment_name)
+        previous = joined.get(key)
+        joined[key] = (
+            part
+            if previous is None
+            else previous.model_copy(
+                update={"task_results": previous.task_results + part.task_results}
+            )
+        )
+
+    # Reserve default run names before assigning experiment display labels.
+    labeled = {
+        name: result
+        for (name, experiment), result in joined.items()
+        if experiment is None
+    }
+    for (model_name, experiment_name), result in joined.items():
+        if experiment_name is None:
+            continue
+        parameters = experiment_name
+        if result.model_meta is not None:
+            parameters = (
+                _serialize_experiment_kwargs_to_name(
+                    result.model_meta.experiment_kwargs,
+                    value_field_separator="=",
+                    kwargs_separator=", ",
+                )
+                or experiment_name
+            )
+        name = f"{model_name} ({parameters})"
+        if name in labeled:
+            base = f"{model_name} ({experiment_name})"
+            name = base
+            suffix = 2
+            while name in labeled:
+                name = f"{base} [{suffix}]"
+                suffix += 1
+        labeled[name] = result
+    return labeled

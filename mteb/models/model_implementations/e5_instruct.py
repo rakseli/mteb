@@ -1,9 +1,8 @@
-import torch
-
 from mteb.models.instruct_wrapper import (
     InstructSentenceTransformerModel,
 )
 from mteb.models.model_meta import ModelMeta, ScoringFunction
+from mteb.types import OutputDType
 
 from .e5_models import (
     E5_PAPER_RELEASE_DATE,
@@ -32,7 +31,7 @@ e5_instruct = ModelMeta(
     loader=InstructSentenceTransformerModel,
     loader_kwargs=dict(
         instruction_template=E5_INSTRUCTION,
-        model_kwargs={"dtype": torch.float16},
+        model_kwargs={"dtype": OutputDType.FLOAT16},
         apply_instruction_to_passages=False,
     ),
     name="intfloat/multilingual-e5-large-instruct",
@@ -59,7 +58,7 @@ e5_instruct = ModelMeta(
     license="mit",
     max_tokens=514,
     adapted_from="FacebookAI/xlm-roberta-large",
-    citation="""@article{wang2024multilingual,
+    citation="""@article{wang_multilingual_2024,
       title={Multilingual E5 Text Embeddings: A Technical Report},
       author={Wang, Liang and Yang, Nan and Huang, Xiaolong and Yang, Linjun and Majumder, Rangan and Wei, Furu},
       journal={arXiv preprint arXiv:2402.05672},
@@ -68,17 +67,58 @@ e5_instruct = ModelMeta(
     public_training_code=None,
     public_training_data=None,
     training_datasets=ME5_TRAINING_DATA,
+    output_dtypes=OutputDType.FLOAT16,
 )
+
+
+me5_instruct_afri_large_instruct = ModelMeta(
+    loader=InstructSentenceTransformerModel,
+    loader_kwargs=dict(
+        instruction_template=E5_INSTRUCTION,
+        model_kwargs={"dtype": OutputDType.FLOAT16},
+    ),
+    name="McGill-NLP/AfriE5-Large-instruct",
+    languages=XLMR_LANGUAGES,
+    open_weights=True,
+    revision="0d7a51373bacc776c5f41696116c6c9100dcde72",
+    release_date=E5_PAPER_RELEASE_DATE,
+    framework=["GritLM", "PyTorch", "Sentence Transformers"],
+    similarity_fn_name="cosine",
+    use_instructions=True,
+    reference="https://huggingface.co/McGill-NLP/AfriE5-Large-instruct",
+    n_parameters=560_000_000,
+    n_embedding_parameters=256_002_048,
+    memory_usage_mb=1068,
+    embed_dim=1024,
+    license="mit",
+    max_tokens=514,
+    adapted_from="FacebookAI/xlm-roberta-large",
+    public_training_code=None,
+    public_training_data=None,
+    training_datasets=ME5_TRAINING_DATA,
+    output_dtypes=OutputDType.FLOAT16,
+)
+
 
 e5_mistral = ModelMeta(
     loader=InstructSentenceTransformerModel,
     loader_kwargs=dict(
         instruction_template=E5_INSTRUCTION,
-        model_kwargs={"dtype": torch.float16},
+        model_kwargs={"dtype": OutputDType.FLOAT16},
         apply_instruction_to_passages=False,
+        # This model pools the last token, so its embedding is the hidden state of
+        # the trailing </s>. Its tokenizer_config.json sets add_eos_token, but its
+        # tokenizer.json post-processor only adds <s>; transformers <5 resolved that
+        # in favour of the config, transformers >=5 in favour of tokenizer.json, so
+        # the </s> silently disappeared and pooling started reading the last word.
+        # add_eos_token alone is not enough: it rebuilds the post-processor from
+        # add_bos_token, which defaults to False here, dropping the <s> instead.
+        add_eos_token=True,
+        tokenizer_kwargs={"add_bos_token": True},
     ),
     name="intfloat/e5-mistral-7b-instruct",
     model_type=["dense"],
+    output_dtypes="float16",
     languages=MISTRAL_LANGUAGES,
     open_weights=True,
     revision="07163b72af1488142a360786df853f237b1a3ca1",
@@ -100,14 +140,21 @@ e5_mistral = ModelMeta(
     license="mit",
     max_tokens=32768,
     citation="""
-    @article{wang2023improving,
-      title={Improving Text Embeddings with Large Language Models},
-      author={Wang, Liang and Yang, Nan and Huang, Xiaolong and Yang, Linjun and Majumder, Rangan and Wei, Furu},
-      journal={arXiv preprint arXiv:2401.00368},
-      year={2023}
-    }
+    @inproceedings{wang_improving_2024,
+  address = {Bangkok, Thailand},
+  author = {Wang, Liang and Yang, Nan and Huang, Xiaolong and Yang, Linjun and Majumder, Rangan and Wei, Furu},
+  booktitle = {Proceedings of the 62nd Annual Meeting of the {A}ssociation for {C}omputational {L}inguistics (Volume 1: Long Papers)},
+  doi = {10.18653/v1/2024.acl-long.642},
+  editor = {Ku, Lun-Wei and Martins, Andre and Srikumar, Vivek},
+  month = {aug},
+  pages = {11897--11916},
+  publisher = {Association for Computational Linguistics},
+  title = {Improving Text Embeddings with Large Language Models},
+  url = {https://aclanthology.org/2024.acl-long.642/},
+  year = {2024},
+}
 
-    @article{wang2022text,
+    @article{wang_text_2022,
       title={Text Embeddings by Weakly-Supervised Contrastive Pre-training},
       author={Wang, Liang and Yang, Nan and Huang, Xiaolong and Jiao, Binxing and Yang, Linjun and Jiang, Daxin and Majumder, Rangan and Wei, Furu},
       journal={arXiv preprint arXiv:2212.03533},
@@ -124,7 +171,7 @@ zeta_alpha_ai__zeta_alpha_e5_mistral = ModelMeta(
     loader=InstructSentenceTransformerModel,
     loader_kwargs=dict(
         instruction_template=E5_INSTRUCTION,
-        model_kwargs={"dtype": torch.bfloat16},
+        model_kwargs={"dtype": OutputDType.BF16},
         apply_instruction_to_passages=False,
     ),
     name="zeta-alpha-ai/Zeta-Alpha-E5-Mistral",

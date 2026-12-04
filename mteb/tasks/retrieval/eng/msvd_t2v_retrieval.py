@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from datasets import load_dataset
 
 from mteb.abstasks.retrieval import AbsTaskRetrieval
@@ -13,6 +15,7 @@ class MSVDT2VRetrieval(AbsTaskRetrieval):
         description=(
             "Retrieve the short video clip that matches a given English caption. "
             "Each example pairs one caption with one video (1:1 retrieval)."
+            " Used the test split with the first caption per clip (~660 examples)."
         ),
         reference="https://huggingface.co/datasets/mteb/MSVD",
         dataset={
@@ -25,7 +28,7 @@ class MSVDT2VRetrieval(AbsTaskRetrieval):
         eval_langs=["eng-Latn"],
         main_score="ndcg_at_10",
         date=("2010-01-01", "2012-12-31"),
-        domains=["Web", "Spoken"],
+        domains=["Web"],
         task_subtypes=["Caption Pairing"],
         license="not specified",
         annotations_creators="human-annotated",
@@ -33,20 +36,28 @@ class MSVDT2VRetrieval(AbsTaskRetrieval):
         modalities=["text", "video"],
         sample_creation="found",
         bibtex_citation=r"""
-@misc{microsoft2011msvd,
-  author = {{Microsoft Research}},
-  title = {Microsoft Research Video Description Corpus},
-  url = {https://www.microsoft.com/en-us/research/publication/microsoft-research-video-description-corpus/},
+@inproceedings{chen_collecting_2011,
+  address = {Portland, Oregon, USA},
+  author = {Chen, David  and
+Dolan, William},
+  booktitle = {Proceedings of the 49th Annual Meeting of the Association for Computational Linguistics: Human Language Technologies},
+  editor = {Lin, Dekang  and
+Matsumoto, Yuji  and
+Mihalcea, Rada},
+  month = jun,
+  pages = {190--200},
+  publisher = {Association for Computational Linguistics},
+  title = {Collecting Highly Parallel Data for Paraphrase Evaluation},
+  url = {https://aclanthology.org/P11-1020/},
   year = {2011},
 }
 """,
         prompt={
             "query": "Find the video clip that matches the given caption.",
         },
-        is_beta=True,
     )
 
-    def load_data(self, num_proc: int | None = None, **kwargs) -> None:
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
         """Load the MSVD dataset for text-to-video retrieval.
 
         TODO: Reupload dataset in standard format and remove this custom load_data.

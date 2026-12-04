@@ -43,7 +43,7 @@ To see more check out the [installation guide](installation.md).
 
     # Select model
     model_name = "sentence-transformers/all-MiniLM-L6-v2"
-    model = mteb.get_model(model_name) # (1)!
+    model = mteb.get_model(model_name)  # (1)!
 
     # Select tasks
     tasks = mteb.get_tasks(tasks=["Banking77Classification"])
@@ -55,7 +55,7 @@ To see more check out the [installation guide](installation.md).
     1. If the model is not implemented in MTEB, it will be loaded with `SentenceTransformer(model_name)` or `CrossEncoder(model_name)` if applicable.
 
 
-    To see more check out the [usage documentation](./usage/get_started.md)
+    To see more check out the [usage documentation](./get_started/usage/get_started.md)
 
 === "Using the CLI"
 
@@ -67,7 +67,7 @@ To see more check out the [installation guide](installation.md).
         --output-folder results
     ```
 
-    To read more about what you can do with the command line interface check out its [documentation](./usage/cli.md)
+    To read more about what you can do with the command line interface check out its [documentation](./get_started/usage/cli.md)
 
 ---
 
@@ -78,17 +78,21 @@ MTEB was introduced in the paper ["MTEB: Massive Text Embedding Benchmark"](http
 
 
 ```bibtex
-@article{muennighoff2022mteb,
-  author = {Muennighoff, Niklas and Tazi, Nouamane and Magne, Loïc and Reimers, Nils},
-  title = {MTEB: Massive Text Embedding Benchmark},
-  publisher = {arXiv},
-  journal={arXiv preprint arXiv:2210.07316},
-  year = {2022}
-  url = {https://arxiv.org/abs/2210.07316},
-  doi = {10.48550/ARXIV.2210.07316},
+@inproceedings{muennighoff_mteb_2023,
+  address = {Dubrovnik, Croatia},
+  author = {Muennighoff, Niklas and Tazi, Nouamane and Magne, Loic and Reimers, Nils},
+  booktitle = {Proceedings of the 17th Conference of the {E}uropean Chapter of the {A}ssociation for {C}omputational {L}inguistics},
+  doi = {10.18653/v1/2023.eacl-main.148},
+  editor = {Vlachos, Andreas and Augenstein, Isabelle},
+  month = {may},
+  pages = {2014--2037},
+  publisher = {Association for Computational Linguistics},
+  title = {{MTEB}: Massive Text Embedding Benchmark},
+  url = {https://aclanthology.org/2023.eacl-main.148/},
+  year = {2023},
 }
 
-@article{enevoldsen2025mmtebmassivemultilingualtext,
+@article{enevoldsen_mmteb_2025,
   title={MMTEB: Massive Multilingual Text Embedding Benchmark},
   author={Kenneth Enevoldsen and Isaac Chung and Imene Kerboua and Márton Kardos and Ashwin Mathur and David Stap and Jay Gala and Wissam Siblini and Dominik Krzemiński and Genta Indra Winata and Saba Sturua and Saiteja Utpala and Mathieu Ciancone and Marion Schaeffer and Gabriel Sequeira and Diganta Misra and Shreeya Dhakal and Jonathan Rystrøm and Roman Solomatin and Ömer Çağatan and Akash Kundu and Martin Bernstorff and Shitao Xiao and Akshita Sukhlecha and Bhavish Pahwa and Rafał Poświata and Kranthi Kiran GV and Shawon Ashraf and Daniel Auras and Björn Plüster and Jan Philipp Harries and Loïc Magne and Isabelle Mohr and Mariya Hendriksen and Dawei Zhu and Hippolyte Gisserot-Boukhlef and Tom Aarsen and Jan Kostkan and Konrad Wojtasik and Taemin Lee and Marek Šuppa and Crystina Zhang and Roberta Rocca and Mohammed Hamdy and Andrianos Michail and John Yang and Manuel Faysse and Aleksei Vatolin and Nandan Thakur and Manan Dey and Dipam Vasani and Pranjal Chitale and Simone Tedeschi and Nguyen Tai and Artem Snegirev and Michael Günther and Mengzhou Xia and Weijia Shi and Xing Han Lù and Jordan Clive and Gayatri Krishnakumar and Anna Maksimova and Silvan Wehrli and Maria Tikhonova and Henil Panchal and Aleksandr Abramov and Malte Ostendorff and Zheng Liu and Simon Clematide and Lester James Miranda and Alena Fenogenova and Guangyu Song and Ruqiya Bin Safi and Wen-Ding Li and Alessia Borghini and Federico Cassano and Hongjin Su and Jimmy Lin and Howard Yen and Lasse Hansen and Sara Hooker and Chenghao Xiao and Vaibhav Adlakha and Orion Weller and Siva Reddy and Niklas Muennighoff},
   publisher = {arXiv},
@@ -103,7 +107,7 @@ If you use any of the specific benchmarks, we also recommend that you cite the p
 
 ```python
 benchmark = mteb.get_benchmark("MTEB(eng, v2)")
-benchmark.citation # get citation for a specific benchmark
+benchmark.citation  # get citation for a specific benchmark
 
 # you can also create a table of the task for the appendix using:
 benchmark.tasks.to_latex()

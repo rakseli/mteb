@@ -12,7 +12,7 @@ class BigPatentClustering(AbsTaskClusteringLegacy):
     metadata = TaskMetadata(
         name="BigPatentClustering",
         description="Clustering of documents from the Big Patent dataset. Test set only includes documents"
-        + " belonging to a single category, with a total of 9 categories.",
+        " belonging to a single category, with a total of 9 categories.",
         reference="https://huggingface.co/datasets/NortheasternUniversity/big_patent",
         dataset={
             "path": "jinaai/big-patent-clustering",
@@ -35,19 +35,14 @@ class BigPatentClustering(AbsTaskClusteringLegacy):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@article{DBLP:journals/corr/abs-1906-03741,
-  author = {Eva Sharma and
-Chen Li and
-Lu Wang},
-  bibsource = {dblp computer science bibliography, https://dblp.org},
-  biburl = {https://dblp.org/rec/journals/corr/abs-1906-03741.bib},
-  eprint = {1906.03741},
-  eprinttype = {arXiv},
-  journal = {CoRR},
-  timestamp = {Wed, 26 Jun 2019 07:14:58 +0200},
-  title = {{BIGPATENT}: A Large-Scale Dataset for Abstractive and Coherent Summarization},
-  url = {http://arxiv.org/abs/1906.03741},
-  volume = {abs/1906.03741},
+@inproceedings{sharma_bigpatent_2019,
+  author = {Sharma, Eva and Li, Chen and Wang, Lu},
+  booktitle = {Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics},
+  doi = {10.18653/v1/p19-1212},
+  pages = {2204–2213},
+  publisher = {Association for Computational Linguistics},
+  title = {BIGPATENT: A Large-Scale Dataset for Abstractive and Coherent Summarization},
+  url = {https://doi.org/10.18653/v1/p19-1212},
   year = {2019},
 }
 """,
@@ -60,7 +55,7 @@ class BigPatentClusteringFast(AbsTaskClustering):
     metadata = TaskMetadata(
         name="BigPatentClustering.v2",
         description="Clustering of documents from the Big Patent dataset. Test set only includes documents"
-        + " belonging to a single category, with a total of 9 categories.",
+        " belonging to a single category, with a total of 9 categories.",
         reference="https://huggingface.co/datasets/NortheasternUniversity/big_patent",
         dataset={
             "path": "mteb/big-patent",
@@ -83,19 +78,14 @@ class BigPatentClusteringFast(AbsTaskClustering):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@article{DBLP:journals/corr/abs-1906-03741,
-  author = {Eva Sharma and
-Chen Li and
-Lu Wang},
-  bibsource = {dblp computer science bibliography, https://dblp.org},
-  biburl = {https://dblp.org/rec/journals/corr/abs-1906-03741.bib},
-  eprint = {1906.03741},
-  eprinttype = {arXiv},
-  journal = {CoRR},
-  timestamp = {Wed, 26 Jun 2019 07:14:58 +0200},
-  title = {{BIGPATENT}: A Large-Scale Dataset for Abstractive and Coherent Summarization},
-  url = {http://arxiv.org/abs/1906.03741},
-  volume = {abs/1906.03741},
+@inproceedings{sharma_bigpatent_2019,
+  author = {Sharma, Eva and Li, Chen and Wang, Lu},
+  booktitle = {Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics},
+  doi = {10.18653/v1/p19-1212},
+  pages = {2204–2213},
+  publisher = {Association for Computational Linguistics},
+  title = {BIGPATENT: A Large-Scale Dataset for Abstractive and Coherent Summarization},
+  url = {https://doi.org/10.18653/v1/p19-1212},
   year = {2019},
 }
 """,

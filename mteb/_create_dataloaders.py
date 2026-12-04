@@ -4,21 +4,17 @@ import logging
 import warnings
 from typing import TYPE_CHECKING, Any, cast
 
-import numpy as np
-import torch
 from datasets import Dataset, Image
-from torch.utils.data import DataLoader, default_collate
 
 from mteb.types import (
     ConversationTurn,
     PromptType,
 )
-from mteb.types._encoder_io import AudioInputItem
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from torchcodec.decoders import VideoDecoder  # type: ignore[import-untyped]
+    from torch.utils.data import DataLoader
 
     from mteb.abstasks.task_metadata import TaskMetadata
     from mteb.types import (
@@ -49,6 +45,8 @@ def _create_dataloader_from_texts(
     Returns:
         A dataloader with the text.
     """
+    from torch.utils.data import DataLoader
+
     dataset = Dataset.from_dict({"text": text})
     return DataLoader(
         dataset,
@@ -76,14 +74,19 @@ def _corpus_to_dict(
     return new_row
 
 
-def _combine_queries_with_instruction_text(row: dict[str, str]) -> dict[str, str]:
-    row["query"] = row["text"]
-
-    if "instruction" in row and row["instruction"] is not None:
-        row["text"] = row["query"] + " " + row["instruction"]
-    else:
-        row["text"] = row["query"]
-    return row
+def _combine_queries_with_instruction_text(dataset: Dataset) -> Dataset:
+    texts = dataset["text"]
+    if "query" in dataset.column_names:
+        dataset = dataset.remove_columns(["query"])
+    dataset = dataset.add_column("query", texts)
+    if "instruction" in dataset.column_names:
+        instructions = dataset["instruction"]
+        new_texts = [
+            t + " " + instr if instr is not None else t
+            for t, instr in zip(texts, instructions, strict=True)
+        ]
+        dataset = dataset.remove_columns(["text"]).add_column("text", new_texts)
+    return dataset
 
 
 def _convert_conv_history_to_query(
@@ -100,14 +103,14 @@ def _convert_conv_history_to_query(
     conversation = row["text"]
     # if it's a list of strings, just join them
     if isinstance(conversation, list) and isinstance(conversation[0], str):
-        conversation_ = cast("list[str]", conversation)
-        conv_str = "; ".join(conversation_)
+        conv_str = "; ".join(conversation)
         current_conversation = [
-            ConversationTurn(role="user", content=message) for message in conversation_
+            ConversationTurn(role="user", content=message) for message in conversation
         ]
         warnings.warn(
             "Conversations are a list of strings. Used 'user' role for all turns.",
             category=UserWarning,
+            stacklevel=2,
         )
     # otherwise, it's a list of dictionaries, which we need to convert to strings
     elif isinstance(conversation, list) and isinstance(conversation[0], dict):
@@ -116,7 +119,7 @@ def _convert_conv_history_to_query(
         for i, turn in enumerate(conversation):
             error_msg = (
                 "When converting conversations lists of dictionary to string, each turn in the conversation "
-                + "must be a dictionary with 'role' and 'content' keys"
+                "must be a dictionary with 'role' and 'content' keys"
             )
             if not isinstance(turn, dict):
                 raise ValueError(f"Turn {i} is not a dictionary. " + error_msg)
@@ -148,9 +151,38 @@ def _convert_conv_history_to_query(
     return cast("dict[str, str | list[ConversationTurn]]", row)
 
 
+def _retrieval_texts(dataset: Dataset, prompt_type: PromptType) -> list[str]:
+    """The text of each corpus entry or query of a retrieval task, as the model reads it.
+
+    A document is its title and text joined, a query is its text followed by its instruction, and a conversation is
+    flattened into a single string, with its instruction in front. Conversations are handled first, as the dataloader
+    does, because an instruction cannot be appended to the list of turns a conversation arrives as.
+
+    Args:
+        dataset: The corpus or the queries.
+        prompt_type: `PromptType.document` for the corpus, `PromptType.query` for the queries.
+
+    Returns:
+        One text per entry of `dataset`.
+    """
+    if len(dataset) == 0:
+        return []
+    if prompt_type == PromptType.document:
+        dataset = dataset.map(_corpus_to_dict)
+    # a query is either a conversation or a text with an optional instruction
+    elif isinstance(dataset["text"][0], dict | list):
+        dataset = dataset.map(_convert_conv_history_to_query)
+    elif "instruction" in dataset.column_names:
+        dataset = _combine_queries_with_instruction_text(dataset)
+    return cast("list[str]", dataset["text"])
+
+
+# Duck-typed: accepts a PIL image or a tensor (narrowed via `hasattr`), and the
+# caller-supplied `transform` decides the output type.
 def _transform_image_to_rgb(
-    image: Any, transform: Callable[[Any], Any] | None = None
-) -> Any:
+    image: Any,  # noqa: ANN401
+    transform: Callable[[Any], Any] | None = None,
+) -> Any:  # noqa: ANN401
     """Convert image to RGB and apply a transformation (e.g. PILToTensor).
 
     Args:
@@ -160,6 +192,8 @@ def _transform_image_to_rgb(
     Returns:
         The transformed image in RGB format.
     """
+    import torch
+
     # For PIL images: ensure RGB format.
     if hasattr(image, "mode") and image.mode != "RGB":
         image = image.convert("RGB")
@@ -221,6 +255,8 @@ def _custom_collate_fn(batch: list[dict[str, Any]]) -> BatchedInput:
     Returns:
         A collated dictionary.
     """
+    from torch.utils.data import default_collate
+
     collated = {}
     for key in batch[0]:
         if key in (  # noqa: PLR6201
@@ -272,26 +308,23 @@ def _prepare_dataset(
                     num_proc=num_proc,
                 )
             else:
-                dataset = dataset.map(
-                    _combine_queries_with_instruction_text,
-                    desc="Processing queries for dataloading",
-                    num_proc=num_proc,
-                )
+                dataset = _combine_queries_with_instruction_text(dataset)
 
     if "image" in modalities:
-        dataset = _prepare_image_dataset(
-            dataset,
-            image_column_name=input_column if input_column else "image",
-            num_proc=num_proc,
-        )
+        image_column_name = "image" if input_column is None else input_column
+        if input_column in dataset.column_names:
+            dataset = _prepare_image_dataset(
+                dataset,
+                image_column_name=image_column_name,
+                num_proc=num_proc,
+            )
     for modality in ("audio", "video"):
-        if modality in modalities:
-            if (
-                input_column
-                and input_column in dataset.column_names
-                and modality not in dataset.column_names
-            ):
-                dataset = dataset.rename_column(input_column, modality)
+        if modality in modalities and (
+            input_column
+            and input_column in dataset.column_names
+            and modality not in dataset.column_names
+        ):
+            dataset = dataset.rename_column(input_column, modality)
 
     # Drop modality columns not needed for this prompt type to avoid
     # None values in the collate function (e.g. text=None in image-only corpus)
@@ -331,6 +364,8 @@ def create_dataloader(
     Returns:
         A dataloader for the dataset.
     """
+    from torch.utils.data import DataLoader
+
     # Sequence means columns already match modality names, no renaming needed
     _input_column = input_column if isinstance(input_column, str) else None
 
@@ -342,6 +377,7 @@ def create_dataloader(
         return _create_dataloader_from_texts(
             dataset[_input_column],
             batch_size=batch_size,
+            num_proc=num_proc,
         )
 
     prepared = _prepare_dataset(
@@ -359,261 +395,3 @@ def create_dataloader(
         num_workers=num_proc if num_proc is not None and num_proc > 1 else 0,
         shuffle=False,
     )
-
-
-class AudioCollator:
-    """Collator for audio data that resamples audio to a target sampling rate and optionally truncates to a maximum number of samples."""
-
-    def __init__(
-        self,
-        target_sampling_rate: int,
-        max_samples: int | None = None,
-    ) -> None:
-        """Initialize the collator.
-
-        Args:
-            target_sampling_rate: The sampling rate to resample the audio to.
-            max_samples: The maximum number of samples to keep for each audio. If None, no truncation is applied.
-        """
-        self.target_sampling_rate = target_sampling_rate
-        self.max_samples = max_samples
-
-    def __call__(self, inputs: list[dict[str, Any]]) -> BatchedInput:
-        return self.resample_audios(
-            inputs,
-            target_sampling_rate=self.target_sampling_rate,
-            max_samples=self.max_samples,
-        )
-
-    @staticmethod
-    def resample_audios(
-        inputs: list[dict[str, Any]],
-        target_sampling_rate: int,
-        max_samples: int | None = None,
-    ) -> BatchedInput:
-        """Resample a batch of audio inputs to a target sampling rate and optionally truncate to a maximum number of samples.
-
-        Args:
-            inputs: A list of dictionaries containing audio data under the "audio" key, where each audio is a dictionary with "array" and "sampling_rate" keys.
-            target_sampling_rate: The sampling rate to resample the audio to.
-            max_samples: The maximum number of samples to keep for each audio. If None, no truncation is applied.
-        """
-        collated_inputs = []
-        for row in inputs:
-            audio_array = AudioCollator.resample_audio(
-                row,
-                target_sampling_rate,
-                max_samples,
-            )
-            row["audio"] = AudioInputItem(
-                array=audio_array, sampling_rate=target_sampling_rate
-            )
-            collated_inputs.append(row)
-        return cast(
-            "BatchedInput",
-            {
-                key: [row[key] for row in collated_inputs]
-                for key in collated_inputs[0].keys()
-            },
-        )
-
-    @staticmethod
-    def resample_audio(
-        audio: dict[str, Any],
-        target_sampling_rate: int,
-        max_samples: int | None = None,
-    ) -> np.typing.NDArray[np.floating]:
-        """Resample an audio input to a target sampling rate and optionally truncate to a maximum number of samples.
-
-        Args:
-            audio: A list of dictionaries containing audio data under the "audio" key, where each audio is a dictionary with "array" and "sampling_rate" keys.
-            target_sampling_rate: The sampling rate to resample the audio to.
-            max_samples: The maximum number of samples to keep for each audio. If None, no truncation is applied.
-        """
-        import torchaudio
-
-        audio = audio["audio"]
-        if audio["sampling_rate"] != target_sampling_rate:
-            logger.debug(
-                f"Resampling audio from {audio['sampling_rate']} Hz to {target_sampling_rate} Hz."
-            )
-            resampler = torchaudio.transforms.Resample(
-                orig_freq=audio["sampling_rate"],
-                new_freq=target_sampling_rate,
-            )
-            audio_array = torch.from_numpy(audio["array"]).float()
-            audio_array = resampler(audio_array)
-            audio_array = audio_array.numpy()
-        else:
-            audio_array = audio["array"]
-
-        # Convert to mono if needed
-        if audio_array.ndim > 1 and audio_array.shape[0] > 1:
-            audio_array = np.mean(audio_array, axis=0)
-
-        if max_samples is not None:
-            num_samples = audio_array.shape[-1]
-            if num_samples > max_samples:
-                audio_array = audio_array[..., :max_samples]
-        return audio_array
-
-
-class FramesCollator:
-    """Collator for video data that resamples video frames.
-
-    Supports two sampling modes:
-    - FPS-based: downsamples to ``fps`` frames per second, so the number of
-      selected frames scales with video duration. Videos already below the
-      target rate keep all frames. ``max_frames`` caps the total to prevent
-      OOM on very long videos.
-    - Fixed-sample: always selects exactly ``num_frames`` frames uniformly
-      across the video, regardless of duration.
-
-    When both ``fps`` and ``num_frames`` are None, no frame resampling is
-    performed and all frames are returned as-is for the model's processor
-    to handle.
-    """
-
-    def __init__(
-        self,
-        fps: float | None = None,
-        max_frames: int | None = None,
-        num_frames: int | None = None,
-    ) -> None:
-        """Initialize the collator.
-
-        Args:
-            fps: Target frames per second for downsampling. The number of
-                frames scales with video duration. Only downsamples; if the
-                source video has fewer frames than the target, all frames
-                are kept.
-            max_frames: Safety cap on the number of frames when using
-                FPS-based sampling.
-            num_frames: If set, use fixed-sample mode: always select this many
-                frames uniformly from the video.
-        """
-        if num_frames is not None and fps is not None:
-            raise ValueError(
-                "Cannot specify both `num_frames` and `fps`. "
-                "Use `num_frames` for fixed-sample mode or `fps` for FPS-based mode."
-            )
-        self.fps = fps
-        self.max_frames = max_frames
-        self.num_frames = num_frames
-
-    def __call__(self, inputs: list[dict[str, Any]]) -> BatchedInput:
-        collated_inputs = []
-        for row in inputs:
-            video = row.pop("video")
-            row["video"] = self.resample_video(
-                video,
-                fps=self.fps,
-                max_frames=self.max_frames,
-                num_frames=self.num_frames,
-            )
-            collated_inputs.append(row)
-        return cast(
-            "BatchedInput",
-            {
-                key: [row[key] for row in collated_inputs]
-                for key in collated_inputs[0].keys()
-            },
-        )
-
-    @staticmethod
-    def resample_video(
-        video: VideoDecoder,
-        fps: float | None = None,
-        max_frames: int | None = None,
-        num_frames: int | None = None,
-    ) -> torch.Tensor:
-        """Resample a video input to a target number of frames.
-
-        When both ``fps`` and ``num_frames`` are None, all frames are returned
-        for the model's processor to handle.
-
-        Args:
-            video: A VideoDecoder object containing the video data.
-            fps: Target frames per second for downsampling. Only
-                downsamples; source videos below this rate keep all frames.
-            max_frames: Safety cap when using FPS-based sampling.
-            num_frames: If set, select exactly this many frames uniformly
-                (fixed-sample mode).
-        """
-        num_source_frames = video.metadata.num_frames
-
-        if num_frames is None and fps is None:
-            # No resampling: return all frames
-            return video.get_frames_at(list(range(num_source_frames))).data
-
-        if num_frames is not None:
-            # Fixed-sample mode: always select exactly num_frames
-            target = num_frames
-        else:
-            # FPS-based mode: scale with duration
-            duration = video.metadata.end_stream_seconds
-            target = max(1, int(duration * fps))
-            if max_frames is not None:
-                target = min(target, max_frames)
-
-        frame_step = max(1, num_source_frames // target)
-        selected_frames = list(range(0, num_source_frames, frame_step))[:target]
-        return video.get_frames_at(selected_frames).data
-
-
-class VideoCollator:
-    """Collator that handles any combination of video and audio modalities.
-
-    Uses FramesCollator and AudioCollator static methods to process each modality.
-    Supports both FPS-based and fixed-sample video frame selection.
-    """
-
-    def __init__(
-        self,
-        target_sampling_rate: int,
-        fps: float | None = None,
-        max_frames: int | None = None,
-        num_frames: int | None = None,
-        max_samples: int | None = None,
-    ) -> None:
-        """Initialize the collator.
-
-        Args:
-            target_sampling_rate: The sampling rate to resample audio to.
-            fps: Target frames per second for video downsampling.
-            max_frames: Safety cap on frames per video for FPS mode.
-            num_frames: If set, use fixed-sample mode instead of FPS-based.
-            max_samples: Maximum number of audio samples to keep. If None, no truncation.
-        """
-        self.fps = fps
-        self.max_frames = max_frames
-        self.num_frames = num_frames
-        self.target_sampling_rate = target_sampling_rate
-        self.max_samples = max_samples
-
-    def __call__(self, inputs: list[dict[str, Any]]) -> BatchedInput:
-        collated_inputs = []
-        for row in inputs:
-            if "video" in row:
-                video = row.pop("video")
-                row["video"] = FramesCollator.resample_video(
-                    video,
-                    fps=self.fps,
-                    max_frames=self.max_frames,
-                    num_frames=self.num_frames,
-                )
-            if "audio" in row:
-                audio_array = AudioCollator.resample_audio(
-                    row, self.target_sampling_rate, self.max_samples
-                )
-                row["audio"] = AudioInputItem(
-                    array=audio_array, sampling_rate=self.target_sampling_rate
-                )
-            collated_inputs.append(row)
-        return cast(
-            "BatchedInput",
-            {
-                key: [row[key] for row in collated_inputs]
-                for key in collated_inputs[0].keys()
-            },
-        )

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from datasets import load_dataset
 
 from mteb.abstasks.retrieval import AbsTaskRetrieval
@@ -9,7 +11,7 @@ from mteb.abstasks.task_metadata import TaskMetadata
 _DATASET_PATH = "mteb/Shot2Story20K_test"
 _DATASET_REVISION = "1957723c0ad97993f3807df271e2660b869c3ea2"
 _BIBTEX = r"""
-@article{han2023shot2story,
+@article{han_shot2story_2023,
   author = {Han, Mingfei and Zhang, Linjie and Du, Yali and Luo, Junbin and Wang, Xiaodan},
   title = {Shot2Story: A New Benchmark for Comprehensive Understanding of Multi-shot Videos},
   journal = {arXiv preprint arXiv:2312.10300},
@@ -57,6 +59,7 @@ class Shot2Story20KV2TRetrieval(AbsTaskRetrieval):
         description=(
             "Retrieve the detailed summary caption that describes a given video "
             "clip (video only) from the Shot2Story20K benchmark of multi-shot videos."
+            " Used the test split (~4,023 examples)."
         ),
         reference="https://arxiv.org/abs/2312.10300",
         dataset={"path": _DATASET_PATH, "revision": _DATASET_REVISION},
@@ -67,7 +70,7 @@ class Shot2Story20KV2TRetrieval(AbsTaskRetrieval):
         main_score="ndcg_at_10",
         modalities=["video", "text"],
         date=("2023-12-01", "2023-12-31"),
-        domains=["Web", "Spoken"],
+        domains=["Spoken", "Web"],
         task_subtypes=["Caption Pairing"],
         license="not specified",
         annotations_creators="human-annotated",
@@ -78,7 +81,7 @@ class Shot2Story20KV2TRetrieval(AbsTaskRetrieval):
         is_beta=True,
     )
 
-    def load_data(self, num_proc: int | None = None, **kwargs) -> None:
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
         _load_shot2story(self, query_columns=["video"], corpus_columns=["caption"])
 
 
@@ -88,6 +91,7 @@ class Shot2Story20KT2VRetrieval(AbsTaskRetrieval):
         description=(
             "Retrieve the video clip (video only) that matches a given detailed "
             "summary caption from the Shot2Story20K benchmark of multi-shot videos."
+            " Used the test split (~4,023 examples)."
         ),
         reference="https://arxiv.org/abs/2312.10300",
         dataset={"path": _DATASET_PATH, "revision": _DATASET_REVISION},
@@ -98,7 +102,7 @@ class Shot2Story20KT2VRetrieval(AbsTaskRetrieval):
         main_score="ndcg_at_10",
         modalities=["text", "video"],
         date=("2023-12-01", "2023-12-31"),
-        domains=["Web", "Spoken"],
+        domains=["Spoken", "Web"],
         task_subtypes=["Caption Pairing"],
         license="not specified",
         annotations_creators="human-annotated",
@@ -109,7 +113,7 @@ class Shot2Story20KT2VRetrieval(AbsTaskRetrieval):
         is_beta=True,
     )
 
-    def load_data(self, num_proc: int | None = None, **kwargs) -> None:
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
         _load_shot2story(self, query_columns=["caption"], corpus_columns=["video"])
 
 
@@ -119,6 +123,7 @@ class Shot2Story20KVA2TRetrieval(AbsTaskRetrieval):
         description=(
             "Retrieve the detailed summary caption that describes a given video "
             "clip from the Shot2Story20K benchmark of multi-shot videos."
+            " Used the test split (~4,023 examples)."
         ),
         reference="https://arxiv.org/abs/2312.10300",
         dataset={"path": _DATASET_PATH, "revision": _DATASET_REVISION},
@@ -129,7 +134,7 @@ class Shot2Story20KVA2TRetrieval(AbsTaskRetrieval):
         main_score="ndcg_at_10",
         modalities=["audio", "video", "text"],
         date=("2023-12-01", "2023-12-31"),
-        domains=["Web", "Spoken"],
+        domains=["Spoken", "Web"],
         task_subtypes=["Caption Pairing"],
         license="not specified",
         annotations_creators="human-annotated",
@@ -140,7 +145,7 @@ class Shot2Story20KVA2TRetrieval(AbsTaskRetrieval):
         is_beta=True,
     )
 
-    def load_data(self, num_proc: int | None = None, **kwargs) -> None:
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
         _load_shot2story(
             self, query_columns=["video", "audio"], corpus_columns=["caption"]
         )
@@ -152,6 +157,7 @@ class Shot2Story20KT2VARetrieval(AbsTaskRetrieval):
         description=(
             "Retrieve the video clip that matches a given detailed summary caption "
             "from the Shot2Story20K benchmark of multi-shot videos."
+            " Used the test split (~4,023 examples)."
         ),
         reference="https://arxiv.org/abs/2312.10300",
         dataset={"path": _DATASET_PATH, "revision": _DATASET_REVISION},
@@ -162,7 +168,7 @@ class Shot2Story20KT2VARetrieval(AbsTaskRetrieval):
         main_score="ndcg_at_10",
         modalities=["text", "audio", "video"],
         date=("2023-12-01", "2023-12-31"),
-        domains=["Web", "Spoken"],
+        domains=["Spoken", "Web"],
         task_subtypes=["Caption Pairing"],
         license="not specified",
         annotations_creators="human-annotated",
@@ -173,7 +179,145 @@ class Shot2Story20KT2VARetrieval(AbsTaskRetrieval):
         is_beta=True,
     )
 
-    def load_data(self, num_proc: int | None = None, **kwargs) -> None:
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
         _load_shot2story(
             self, query_columns=["caption"], corpus_columns=["video", "audio"]
+        )
+
+
+class Shot2Story20KV2ARetrieval(AbsTaskRetrieval):
+    metadata = TaskMetadata(
+        name="Shot2Story20KV2ARetrieval",
+        description=(
+            "Retrieve the audio track that matches a given video clip from the "
+            "Shot2Story dataset. Tests cross-modal alignment between video frames "
+            "and audio."
+            " Used the test split (~4,023 examples)."
+        ),
+        reference="https://arxiv.org/abs/2312.10300",
+        dataset={"path": _DATASET_PATH, "revision": _DATASET_REVISION},
+        type="Any2AnyRetrieval",
+        category="v2a",
+        eval_splits=["test"],
+        eval_langs=["eng-Latn"],
+        main_score="ndcg_at_10",
+        modalities=["video", "audio"],
+        date=("2023-12-01", "2023-12-31"),
+        domains=["Spoken", "Web"],
+        task_subtypes=["Cross-Modal Retrieval"],
+        license="not specified",
+        annotations_creators="human-annotated",
+        dialect=[],
+        sample_creation="found",
+        bibtex_citation=_BIBTEX,
+        prompt={"query": "Find the audio that corresponds to the following video."},
+        is_beta=True,
+    )
+
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
+        _load_shot2story(self, query_columns=["video"], corpus_columns=["audio"])
+
+
+class Shot2Story20KA2VRetrieval(AbsTaskRetrieval):
+    metadata = TaskMetadata(
+        name="Shot2Story20KA2VRetrieval",
+        description=(
+            "Retrieve the video clip that matches a given audio track from the "
+            "Shot2Story dataset. Tests cross-modal alignment between audio and "
+            "video frames."
+            " Used the test split (~4,023 examples)."
+        ),
+        reference="https://arxiv.org/abs/2312.10300",
+        dataset={"path": _DATASET_PATH, "revision": _DATASET_REVISION},
+        type="Any2AnyRetrieval",
+        category="a2v",
+        eval_splits=["test"],
+        eval_langs=["eng-Latn"],
+        main_score="ndcg_at_10",
+        modalities=["audio", "video"],
+        date=("2023-12-01", "2023-12-31"),
+        domains=["Spoken", "Web"],
+        task_subtypes=["Cross-Modal Retrieval"],
+        license="not specified",
+        annotations_creators="human-annotated",
+        dialect=[],
+        sample_creation="found",
+        bibtex_citation=_BIBTEX,
+        prompt={"query": "Find the video that corresponds to the following audio."},
+        is_beta=True,
+    )
+
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
+        _load_shot2story(self, query_columns=["audio"], corpus_columns=["video"])
+
+
+class Shot2Story20KVT2ARetrieval(AbsTaskRetrieval):
+    metadata = TaskMetadata(
+        name="Shot2Story20KVT2ARetrieval",
+        description=(
+            "Retrieve the audio track that matches a given video clip and its summary "
+            "caption from the Shot2Story20K benchmark of multi-shot videos."
+            " Used the test split (~4,023 examples)."
+        ),
+        reference="https://arxiv.org/abs/2312.10300",
+        dataset={"path": _DATASET_PATH, "revision": _DATASET_REVISION},
+        type="Any2AnyRetrieval",
+        category="vt2a",
+        eval_splits=["test"],
+        eval_langs=["eng-Latn"],
+        main_score="ndcg_at_10",
+        modalities=["video", "text", "audio"],
+        date=("2023-12-01", "2023-12-31"),
+        domains=["Spoken", "Web"],
+        task_subtypes=["Cross-Modal Retrieval"],
+        license="not specified",
+        annotations_creators="human-annotated",
+        dialect=[],
+        sample_creation="found",
+        bibtex_citation=_BIBTEX,
+        prompt={
+            "query": "Find the audio that corresponds to the following video and its description."
+        },
+        is_beta=True,
+    )
+
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
+        _load_shot2story(
+            self, query_columns=["video", "caption"], corpus_columns=["audio"]
+        )
+
+
+class Shot2Story20KAT2VRetrieval(AbsTaskRetrieval):
+    metadata = TaskMetadata(
+        name="Shot2Story20KAT2VRetrieval",
+        description=(
+            "Retrieve the video clip that matches a given audio track and its summary "
+            "caption from the Shot2Story20K benchmark of multi-shot videos."
+            " Used the test split (~4,023 examples)."
+        ),
+        reference="https://arxiv.org/abs/2312.10300",
+        dataset={"path": _DATASET_PATH, "revision": _DATASET_REVISION},
+        type="Any2AnyRetrieval",
+        category="at2v",
+        eval_splits=["test"],
+        eval_langs=["eng-Latn"],
+        main_score="ndcg_at_10",
+        modalities=["audio", "text", "video"],
+        date=("2023-12-01", "2023-12-31"),
+        domains=["Spoken", "Web"],
+        task_subtypes=["Cross-Modal Retrieval"],
+        license="not specified",
+        annotations_creators="human-annotated",
+        dialect=[],
+        sample_creation="found",
+        bibtex_citation=_BIBTEX,
+        prompt={
+            "query": "Find the video that corresponds to the following audio and its description."
+        },
+        is_beta=True,
+    )
+
+    def load_data(self, num_proc: int | None = None, **kwargs: Any) -> None:
+        _load_shot2story(
+            self, query_columns=["audio", "caption"], corpus_columns=["video"]
         )

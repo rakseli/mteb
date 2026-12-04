@@ -28,12 +28,17 @@ class ToxicChatClassification(AbsTaskClassification):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@misc{lin2023toxicchat,
-  archiveprefix = {arXiv},
-  author = {Zi Lin and Zihan Wang and Yongqi Tong and Yangkun Wang and Yuxin Guo and Yujia Wang and Jingbo Shang},
-  eprint = {2310.17389},
-  primaryclass = {cs.CL},
-  title = {ToxicChat: Unveiling Hidden Challenges of Toxicity Detection in Real-World User-AI Conversation},
+@inproceedings{lin_toxicchat_2023,
+  address = {Singapore},
+  author = {Lin, Zi and Wang, Zihan and Tong, Yongqi and Wang, Yangkun and Guo, Yuxin and Wang, Yujia and Shang, Jingbo},
+  booktitle = {Findings of the {A}ssociation for {C}omputational {L}inguistics: {EMNLP} 2023},
+  doi = {10.18653/v1/2023.findings-emnlp.311},
+  editor = {Bouamor, Houda and Pino, Juan and Bali, Kalika},
+  month = {dec},
+  pages = {4694--4702},
+  publisher = {Association for Computational Linguistics},
+  title = {{T}oxic{C}hat: Unveiling Hidden Challenges of Toxicity Detection in Real-World User-{AI} Conversation},
+  url = {https://aclanthology.org/2023.findings-emnlp.311/},
   year = {2023},
 }
 """,
@@ -45,7 +50,7 @@ class ToxicChatClassification(AbsTaskClassification):
         num_proc: int | None = None,
     ):
         keep_cols = ["user_input", "toxicity"]
-        rename_dict = dict(zip(keep_cols, ["text", "label"]))
+        rename_dict = dict(zip(keep_cols, ["text", "label"], strict=True))
         remove_cols = [
             col
             for col in self.dataset[_EVAL_SPLITS[0]].column_names
@@ -84,12 +89,17 @@ class ToxicChatClassificationV2(AbsTaskClassification):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@misc{lin2023toxicchat,
-  archiveprefix = {arXiv},
-  author = {Zi Lin and Zihan Wang and Yongqi Tong and Yangkun Wang and Yuxin Guo and Yujia Wang and Jingbo Shang},
-  eprint = {2310.17389},
-  primaryclass = {cs.CL},
-  title = {ToxicChat: Unveiling Hidden Challenges of Toxicity Detection in Real-World User-AI Conversation},
+@inproceedings{lin_toxicchat_2023,
+  address = {Singapore},
+  author = {Lin, Zi and Wang, Zihan and Tong, Yongqi and Wang, Yangkun and Guo, Yuxin and Wang, Yujia and Shang, Jingbo},
+  booktitle = {Findings of the {A}ssociation for {C}omputational {L}inguistics: {EMNLP} 2023},
+  doi = {10.18653/v1/2023.findings-emnlp.311},
+  editor = {Bouamor, Houda and Pino, Juan and Bali, Kalika},
+  month = {dec},
+  pages = {4694--4702},
+  publisher = {Association for Computational Linguistics},
+  title = {{T}oxic{C}hat: Unveiling Hidden Challenges of Toxicity Detection in Real-World User-{AI} Conversation},
+  url = {https://aclanthology.org/2023.findings-emnlp.311/},
   year = {2023},
 }
 """,

@@ -32,7 +32,7 @@ class Imagenet1kZeroShotClassification(AbsTaskZeroShotClassification):
         modalities=["image", "text"],
         sample_creation="created",
         bibtex_citation=r"""
-@inproceedings{deng2009imagenet,
+@inproceedings{deng_imagenet_2009,
   author = {Deng, Jia and Dong, Wei and Socher, Richard and Li, Li-Jia and Kai Li and Li Fei-Fei},
   booktitle = {2009 IEEE Conference on Computer Vision and Pattern Recognition},
   doi = {10.1109/CVPR.2009.5206848},
@@ -50,7 +50,7 @@ class Imagenet1kZeroShotClassification(AbsTaskZeroShotClassification):
 
     def get_candidate_labels(self) -> list[str]:  # noqa: PLR6301
         path = Path(__file__).parent / "templates" / "Imagenet1k_labels.txt"
-        with path.open() as f:
+        with path.open(encoding="utf-8") as f:
             labels = f.readlines()
 
         return [f"a photo of {c}." for c in labels]

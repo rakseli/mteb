@@ -12,10 +12,10 @@ class FaithDialRetrieval(AbsTaskRetrieval):
         reference="https://mcgill-nlp.github.io/FaithDial",
         description=(
             "FaithDial is a faithful knowledge-grounded dialogue benchmark."
-            + "It was curated by asking annotators to amend hallucinated utterances in Wizard of Wikipedia (WoW). "
-            + "It consists of conversation histories along with manually labelled relevant passage. "
-            + "For the purpose of retrieval, we only consider the instances marked as 'Edification' in the VRM field, "
-            + "as the gold passage associated with these instances is non-ambiguous."
+            "It was curated by asking annotators to amend hallucinated utterances in Wizard of Wikipedia (WoW). "
+            "It consists of conversation histories along with manually labelled relevant passage. "
+            "For the purpose of retrieval, we only consider the instances marked as 'Edification' in the VRM field, "
+            "as the gold passage associated with these instances is non-ambiguous."
         ),
         type="Retrieval",
         category="t2t",
@@ -31,7 +31,7 @@ class FaithDialRetrieval(AbsTaskRetrieval):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@article{dziri2022faithdial,
+@article{dziri_faithdial_2022,
   author = {Dziri, Nouha and Kamalloo, Ehsan and Milton, Sivan and Zaiane, Osmar and Yu, Mo and Ponti, Edoardo M and Reddy, Siva},
   doi = {10.1162/tacl_a_00529},
   journal = {Transactions of the Association for Computational Linguistics},

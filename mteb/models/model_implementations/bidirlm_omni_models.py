@@ -2,19 +2,26 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-import torch
-from sentence_transformers import SentenceTransformer
+import numpy as np
 
 from mteb.models.abs_encoder import AbsEncoder
+from mteb.models.modality_collators import (
+    AudioCollator,
+    VideoCollator,
+    single_clip_dataloader,
+)
 from mteb.models.model_meta import ModelMeta, ScoringFunction
 from mteb.types import PromptType
 
 if TYPE_CHECKING:
+    import torch
     from torch.utils.data import DataLoader
     from typing_extensions import Unpack
 
     from mteb.abstasks.task_metadata import TaskMetadata
     from mteb.types import Array, BatchedInput, EncodeKwargs
+    from mteb.types._encoder_io import VideoMetadata
+
 
 from .bidirlm_models import (
     BIDIRLM_CITATION,
@@ -37,15 +44,15 @@ TASK_PROMPTS: dict[str, str | dict[str, str]] = {
     # MTEB tasks
     "ArguAna": {
         "query": "Given a claim, retrieve documents that support or refute the claim",
-        "passage": "Given a claim, retrieve documents that support or refute the claim",
+        "document": "Given a claim, retrieve documents that support or refute the claim",
     },
     "CQADupstackGamingRetrieval": {
         "query": "Given a question, retrieve detailed question descriptions from Stackexchange that are duplicates to the given question",
-        "passage": "Given a question, retrieve detailed question descriptions from Stackexchange that are duplicates to the given question",
+        "document": "Given a question, retrieve detailed question descriptions from Stackexchange that are duplicates to the given question",
     },
     "CQADupstackUnixRetrieval": {
         "query": "Given a question, retrieve detailed question descriptions from Stackexchange that are duplicates to the given question",
-        "passage": "Given a question, retrieve detailed question descriptions from Stackexchange that are duplicates to the given question",
+        "document": "Given a question, retrieve detailed question descriptions from Stackexchange that are duplicates to the given question",
     },
     # MIEB tasks
     "AROCocoOrder": "Compositionality Evaluation of images to their captions.Each capation has four hard negatives created by order permutations.",
@@ -84,23 +91,61 @@ class BidirLMOmniEncoder(AbsEncoder):
         self,
         model_name: str,
         revision: str | None = None,
-        device: str = "cuda" if torch.cuda.is_available() else "cpu",
-        attn_implementation: str = "eager",
+        device: str | None = None,
         trust_remote_code: bool = True,
         max_text_length: int = 1024,
+        # fps=2: the checkpoint's own video config
+        # https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding/blob/main/video_preprocessor_config.json
+        fps: float | None = 2.0,
+        # 64 is an mteb cap; the checkpoint's video config has max_frames=768
+        max_frames: int | None = 64,
+        num_frames: int | None = None,
+        # None: the processor sets truncation=False and the audio encoder runs in
+        # windows, so the full clip is used, as in the authors' wrapper (#4370)
+        # https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding/blob/main/processing_bidirlm_omni.py
+        max_samples: int | None = None,
         **kwargs: Any,
     ) -> None:
+        import torch
+        from sentence_transformers import SentenceTransformer
+
+        if device is None:
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+
+        from transformers import AutoVideoProcessor
+
+        processor_kwargs = kwargs.get("processor_kwargs", {})
+
+        # VideoCollator already samples frames; skip inner sampling.
+        video_processor = AutoVideoProcessor.from_pretrained(
+            model_name,
+            revision=revision,
+            trust_remote_code=True,
+            do_sample_frames=False,
+            **kwargs,
+        )
+        processor_kwargs |= {
+            "video_processor": video_processor,
+        }
+
+        kwargs["processor_kwargs"] = processor_kwargs
         self.model = SentenceTransformer(
             model_name,
             revision=revision,
             device=device,
             trust_remote_code=trust_remote_code,
-            model_kwargs={"attn_implementation": attn_implementation},
+            **kwargs,
         )
         self.model.eval()
+        self.temporal_patch_size = video_processor.temporal_patch_size
         self.max_text_length = max_text_length
+        self.fps = fps
+        self.max_frames = max_frames
+        self.num_frames = num_frames
 
         self.task_prompts = TASK_PROMPTS
+        self.sampling_rate = 16_000
+        self.max_samples = max_samples
 
     def _get_instruction(
         self,
@@ -115,11 +160,11 @@ class BidirLMOmniEncoder(AbsEncoder):
         entry = self.task_prompts.get(task_metadata.name)
 
         # Asymmetric retrieval: documents get no instruction unless the prompt
-        # dict explicitly provides a "passage" key.
+        # dict explicitly provides a "document" key.
         if (
             task_metadata.simplified_task_type == "retrieval"
             and prompt_type == PromptType.document
-            and not (isinstance(entry, dict) and "passage" in entry)
+            and not (isinstance(entry, dict) and "document" in entry)
         ):
             return None
 
@@ -138,6 +183,27 @@ class BidirLMOmniEncoder(AbsEncoder):
 
         return None
 
+    def _video_input(
+        self, frames: torch.Tensor, metadata: VideoMetadata
+    ) -> dict[str, Any]:
+        """Frames and their timing in sentence-transformers' video format.
+
+        Without the timing the processor assumes 24 fps for the timestamps it writes
+        into the prompt.
+        https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding/blob/4d8a7d34095ef8c4ab760744015825b809756dfe/processing_bidirlm_omni.py#L230-L238
+        """
+        import torch
+
+        if len(frames) < self.temporal_patch_size:
+            # the Qwen3-VL video processor needs temporal_patch_size frames; repeat
+            # the last one, as it already does for an odd frame count
+            # https://github.com/huggingface/transformers/blob/v5.19.0/src/transformers/models/qwen3_vl/video_processing_qwen3_vl.py#L236-L238
+            pad = self.temporal_patch_size - len(frames)
+            frames = torch.cat([frames, frames[-1:].repeat(pad, 1, 1, 1)])
+            indices = list(metadata["frames_indices"])
+            metadata = {**metadata, "frames_indices": indices + indices[-1:] * pad}
+        return {"array": frames, "video_metadata": metadata}
+
     def encode(
         self,
         inputs: DataLoader[BatchedInput],
@@ -153,34 +219,68 @@ class BidirLMOmniEncoder(AbsEncoder):
         Builds conversation messages from whichever modalities are present and
         delegates to SentenceTransformer.encode() via the native 'message' modality.
         """
+        import torch
+
         ds_features = inputs.dataset.features
+        has_text = "text" in ds_features
+        has_image = "image" in ds_features
+        has_audio = "audio" in ds_features
+        has_video = "video" in ds_features
 
-        active_cols = [
-            col
-            for col in ("image", "audio", "text")
-            if col in ds_features and inputs.dataset[0].get(col) is not None
-        ]
-        is_text_only = active_cols == ["text"]
-
+        if has_video:
+            inputs.collate_fn = VideoCollator(
+                target_sampling_rate=self.sampling_rate,
+                fps=self.fps,
+                max_frames=self.max_frames,
+                num_frames=self.num_frames,
+                max_samples=self.max_samples,
+                # min_frames=4: the checkpoint's own video config
+                min_frames=4,
+            )
+        elif has_audio:
+            inputs.collate_fn = AudioCollator(
+                target_sampling_rate=self.sampling_rate,
+                max_samples=self.max_samples,
+            )
+        if has_audio:
+            inputs = single_clip_dataloader(
+                inputs, "batched audio embeddings change with their batch-mates"
+            )
         instruction = self._get_instruction(task_metadata, prompt_type)
 
-        all_inputs = [
-            {col: batch[col][i] for col in active_cols}
-            for batch in inputs
-            for i in range(len(batch[active_cols[0]]))
-        ]
-
-        # Limit text length if no image/audio is present, otherwise use the model's max context length (32768 tokens).
-        # This prevents truncating special tokens in multimodal which raised error while still enabling to limit text-only inputs.
-        if is_text_only:
-            self.model.max_seq_length = self.max_text_length
-        else:
-            self.model.max_seq_length = 32768
-        return self.model.encode(
-            all_inputs,
-            prompt=instruction,
-            **kwargs,
+        # Truncate only when the schema is pure text; for multimodal schemas
+        # we keep the full context to avoid chopping off special tokens.
+        is_text_only_schema = has_text and not (has_image or has_audio or has_video)
+        self.model.max_seq_length = (
+            self.max_text_length if is_text_only_schema else 32768
         )
+
+        modality_keys = ("image", "audio", "text", "video")
+        all_embeddings: list = []
+        for batch in inputs:
+            batch_size = len(next(iter(batch.values())))
+            batch_inputs: list[dict[str, Any]] = []
+            for i in range(batch_size):
+                row = {
+                    key: batch[key][i]
+                    for key in modality_keys
+                    if key in batch and batch[key][i] is not None
+                }
+                if "video" in row:
+                    row["video"] = self._video_input(
+                        row["video"], batch["video_metadata"][i]
+                    )
+                batch_inputs.append(row)
+
+            embeddings = self.model.encode(
+                batch_inputs,
+                prompt=instruction,
+                **kwargs,
+            )
+            if isinstance(embeddings, torch.Tensor):
+                embeddings = embeddings.cpu().detach().float()
+            all_embeddings.append(embeddings)
+        return np.concatenate(all_embeddings, axis=0)
 
 
 bidirlm_omni_2_5b = ModelMeta(
@@ -203,11 +303,12 @@ bidirlm_omni_2_5b = ModelMeta(
     similarity_fn_name=ScoringFunction.COSINE,
     framework=["Sentence Transformers", "PyTorch"],
     use_instructions=True,
-    modalities=["text", "image", "audio"],
+    modalities=["text", "image", "audio", "video"],
     model_type=["dense"],
     reference="https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding",
     public_training_code=None,
     public_training_data="https://huggingface.co/datasets/BidirLM/BidirLM-Omni-Contrastive",
     training_datasets=BIDIRLM_OMNI_TRAINING_DATASETS,
     citation=BIDIRLM_CITATION,
+    extra_requirements_groups=["bidirlm-omni"],
 )

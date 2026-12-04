@@ -6,9 +6,9 @@ from torch.utils.data import DataLoader
 
 import mteb
 from mteb import AbsTask, EncoderProtocol, TaskMetadata
+from mteb.mocks import MOCK_TASK_TEST_GRID_MONOLINGUAL
 from mteb.models import CompressionWrapper
 from mteb.types import OutputDType
-from tests.task_grid import MOCK_TASK_TEST_GRID_MONOLINGUAL
 
 task_metadata = TaskMetadata(
     name="DummyTask",
@@ -70,7 +70,9 @@ def test_bf16_compression():
     assert embeddings.dtype == torch.float32
 
 
-@pytest.mark.parametrize("level, bits", [(OutputDType.INT8, 8), (OutputDType.INT4, 4)])
+@pytest.mark.parametrize(
+    ("level", "bits"), [(OutputDType.INT8, 8), (OutputDType.INT4, 4)]
+)
 def test_int_compression(level: OutputDType, bits: int):
     model = mteb.get_model("mteb/baseline-random-encoder")
     wrapper = CompressionWrapper(model, level)
@@ -80,13 +82,12 @@ def test_int_compression(level: OutputDType, bits: int):
         hf_split="test",
         hf_subset="test",
     )
-    assert (
-        torch.max(embeddings) <= 2**bits / 2 and torch.min(embeddings) >= -(2**bits) / 2
-    )
+    assert torch.max(embeddings) <= 2**bits / 2
+    assert torch.min(embeddings) >= -(2**bits) / 2
 
 
 @pytest.mark.parametrize(
-    "level, bits", [(OutputDType.UINT8, 8), (OutputDType.UINT4, 4)]
+    ("level", "bits"), [(OutputDType.UINT8, 8), (OutputDType.UINT4, 4)]
 )
 def test_uint_compression(level: OutputDType, bits: int):
     model = mteb.get_model("mteb/baseline-random-encoder")
@@ -97,7 +98,43 @@ def test_uint_compression(level: OutputDType, bits: int):
         hf_split="test",
         hf_subset="test",
     )
-    assert torch.max(embeddings) <= 2**bits and torch.min(embeddings) >= 0
+    assert torch.max(embeddings) <= 2**bits
+    assert torch.min(embeddings) >= 0
+
+
+@pytest.mark.parametrize(
+    "level",
+    [OutputDType.INT8, OutputDType.UINT8, OutputDType.INT4, OutputDType.UINT4],
+)
+def test_integer_compression_single_input(level: OutputDType):
+    model = mteb.get_model("mteb/baseline-random-encoder")
+    wrapper = CompressionWrapper(model, level)
+    inputs = DataLoader(Dataset.from_dict({"text": ["hello world"]}))
+
+    with pytest.warns(UserWarning, match="Parameters are likely unstable"):
+        embeddings = wrapper.encode(
+            inputs,
+            task_metadata=task_metadata,
+            hf_split="test",
+            hf_subset="test",
+        )
+
+    assert torch.isfinite(embeddings).all()
+
+
+@pytest.mark.parametrize(
+    "level",
+    [OutputDType.INT8, OutputDType.UINT8, OutputDType.INT4, OutputDType.UINT4],
+)
+def test_integer_compression_constant_dimension(level: OutputDType):
+    model = mteb.get_model("mteb/baseline-random-encoder")
+    wrapper = CompressionWrapper(model, level)
+    embeddings = torch.tensor([[0.0, 0.5], [1.0, 0.5]])
+
+    with pytest.warns(UserWarning, match="Parameters are likely unstable"):
+        quantized = wrapper._quantize_embeddings(embeddings)
+
+    assert torch.isfinite(quantized[:, 1]).all()
 
 
 def test_binary_compression():
@@ -109,13 +146,14 @@ def test_binary_compression():
         hf_split="test",
         hf_subset="test",
     )
-    assert torch.max(embeddings) <= 1 and torch.min(embeddings) >= 0
+    assert torch.max(embeddings) <= 1
+    assert torch.min(embeddings) >= 0
 
 
 @pytest.mark.parametrize("margins", [(-0.1, 0.7), (0.1, 1.3), (0.2, 0.1)])
 def test_invalid_clipping_margin(margins: tuple[float, float]):
     model = mteb.get_model("mteb/baseline-random-encoder")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Clipping margin must be between 0 and 1"):
         CompressionWrapper(model, OutputDType.INT8, margins)
 
 

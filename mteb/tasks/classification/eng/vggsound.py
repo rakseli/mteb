@@ -4,7 +4,7 @@ from mteb.abstasks.classification import AbsTaskClassification
 from mteb.abstasks.task_metadata import TaskMetadata
 
 CITATION = r"""
-@inproceedings{chen2020vggsound,
+@inproceedings{chen_vggsound_2020,
   author = {Chen, Honglie and Xie, Weidi and Vedaldi, Andrea and Zisserman, Andrew},
   booktitle = {ICASSP 2020 - 2020 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
   doi = {10.1109/ICASSP40776.2020.9053174},
@@ -19,7 +19,7 @@ CITATION = r"""
 class VGGSoundVAClassification(AbsTaskClassification):
     metadata = TaskMetadata(
         name="VGGSoundVA",
-        description="VGGSound is a large-scale audio-visual dataset of short YouTube clips spanning 308 sound classes (e.g. 'playing piano', 'dog barking'). Audio is the primary signal. This variant uses both video and audio modalities.",
+        description="VGGSound is a large-scale audio-visual dataset of short YouTube clips spanning 308 sound classes (e.g. 'playing piano', 'dog barking'). Audio is the primary signal. This variant uses both video and audio modalities. Filtered the test split, capped at 32 per class across 309 classes (~9,888 examples).",
         reference="https://arxiv.org/abs/2004.14368",
         dataset={
             "path": "mteb/VGGSound",
@@ -34,7 +34,7 @@ class VGGSoundVAClassification(AbsTaskClassification):
             "2020-05-04",
             "2020-05-08",
         ),
-        domains=["Web"],
+        domains=["AudioScene", "Web"],
         task_subtypes=["Activity recognition"],
         license="cc-by-4.0",
         annotations_creators="human-annotated",
@@ -55,7 +55,7 @@ class VGGSoundVAClassification(AbsTaskClassification):
 class VGGSoundVClassification(AbsTaskClassification):
     metadata = TaskMetadata(
         name="VGGSoundV",
-        description="VGGSound is a large-scale audio-visual dataset of short YouTube clips spanning 308 sound classes (e.g. 'playing piano', 'dog barking'). This variant uses video only as a baseline; audio is the primary signal in the original task.",
+        description="VGGSound is a large-scale audio-visual dataset of short YouTube clips spanning 308 sound classes (e.g. 'playing piano', 'dog barking'). This variant uses video only as a baseline; audio is the primary signal in the original task. Filtered the test split, capped at 32 per class across 309 classes (~9,888 examples).",
         reference="https://arxiv.org/abs/2004.14368",
         dataset={
             "path": "mteb/VGGSound",
@@ -70,7 +70,7 @@ class VGGSoundVClassification(AbsTaskClassification):
             "2020-05-04",
             "2020-05-08",
         ),
-        domains=["Web"],
+        domains=["AudioScene", "Web"],
         task_subtypes=["Activity recognition"],
         license="cc-by-4.0",
         annotations_creators="human-annotated",
@@ -78,7 +78,6 @@ class VGGSoundVClassification(AbsTaskClassification):
         modalities=["video"],
         sample_creation="found",
         bibtex_citation=CITATION,
-        is_beta=True,
     )
 
     input_column_name = "video"

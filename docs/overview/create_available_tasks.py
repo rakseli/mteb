@@ -89,7 +89,7 @@ def create_aggregate_table(task: AbsTaskAggregate) -> str:
     df = tasks.to_dataframe(["name", "type", "modalities", "languages"])
     df["name"] = df.apply(
         lambda row: (
-            f"[{row['name']}](./{row['type'].lower()}.md#{slugify_anchor(row['name'])})"
+            f"[{row['name']}](./{_TASKTYPE2SIMPLIFIEDTASKTYPE.get(row['type'], row['type'].lower())}.md#{slugify_anchor(row['name'])})"
         ),
         axis=1,
     )
@@ -103,10 +103,10 @@ def format_task_entry(task: mteb.AbsTask) -> str:  # noqa: PLR0914
     if task.metadata.contributed_by:
         description += f" Contributed by {task.metadata.contributed_by}."
     raw_license = task.metadata.license or "not specified"
-    if raw_license.startswith("http://") or raw_license.startswith("https://"):
-        license = f"[custom]({raw_license})"
+    if raw_license.startswith(("http://", "https://")):
+        license_str = f"[custom]({raw_license})"
     else:
-        license = raw_license
+        license_str = raw_license
     reference = task.metadata.reference
     dataset_name = task.metadata.dataset["path"]
     if not reference and not isinstance(task, AbsTaskAggregate):
@@ -135,10 +135,10 @@ def format_task_entry(task: mteb.AbsTask) -> str:  # noqa: PLR0914
     if not isinstance(task, AbsTaskAggregate):
         dataset_line = (
             f"**Dataset:** [`{dataset_name}`](https://huggingface.co/datasets/{dataset_name}) "
-            f"• **License:** {license}{learn_more}"
+            f"• **License:** {license_str}{learn_more}"
         )
     else:
-        dataset_line = f"**License:** {license}{learn_more}"
+        dataset_line = f"**License:** {license_str}{learn_more}"
 
     entry = task_entry.format(
         task_name=task.metadata.name,
@@ -165,7 +165,7 @@ def format_task_entry(task: mteb.AbsTask) -> str:  # noqa: PLR0914
     return entry
 
 
-def insert_content(doc_path: Path, content: str, tag: str) -> None:
+def insert_content(input_path: Path, output_path: Path, content: str, tag: str) -> None:
     """Insert content into a markdown file between tags.
 
     If the file does not exist, it will be created with the content between the tags.
@@ -174,8 +174,8 @@ def insert_content(doc_path: Path, content: str, tag: str) -> None:
     start_tag = f"<!-- START-{tag} -->"
     end_tag = f"<!-- END-{tag} -->"
 
-    if doc_path.exists():
-        doc_content = doc_path.read_text()  # noqa: PLW1514
+    if input_path.exists():
+        doc_content = input_path.read_text(encoding="utf-8")
         if start_tag in doc_content and end_tag in doc_content:
             before = doc_content.split(start_tag)[0]
             after = doc_content.split(end_tag)[1]
@@ -189,16 +189,17 @@ def insert_content(doc_path: Path, content: str, tag: str) -> None:
         # Create new file with content between tags
         new_content = start_tag + "\n" + content + "\n" + end_tag
 
-    doc_path.write_text(new_content)  # noqa: PLW1514
+    output_path.write_text(new_content, encoding="utf-8")
 
 
-def main(folder: Path) -> None:
-    folder.mkdir(exist_ok=True)
+def main(input_path: Path, output_path: Path) -> None:
+    output_path.mkdir(exist_ok=True)
 
     tasks = mteb.get_tasks(
         exclude_superseded=False,
         exclude_aggregate=False,
         exclude_private=False,
+        exclude_beta=False,
     )
 
     task_types = sorted({task.metadata.type for task in tasks})
@@ -214,11 +215,11 @@ def main(folder: Path) -> None:
     for tt, stt in _TASKTYPE2SIMPLIFIEDTASKTYPE.items():
         stask_types[stt].append(tt)
 
-    for stt, tt in stask_types.items():
+    for stt, task_types in stask_types.items():
         # For each simplified task type, combine the markdown entries of the corresponding task types, each consisting of the tasks of that type.
         mds = []
 
-        for tt in sorted(tt):  # noqa: PLW2901
+        for tt in sorted(task_types):
             tt_tasks = task_types2tasks.get(tt, [])
             if not tt_tasks:
                 continue
@@ -234,12 +235,13 @@ def main(folder: Path) -> None:
 
             mds.append(md)
 
-        doc_path = tasks_path / f"{stt}.md"
+        doc_path = f"{stt}.md"
         doc_content = "\n\n".join(mds)
-        insert_content(doc_path, doc_content, tag="TASKS")
+        insert_content(
+            input_path / doc_path, output_path / doc_path, doc_content, tag="TASKS"
+        )
 
 
 if __name__ == "__main__":
     root = Path(__file__).parent
-    tasks_path = root / "available_tasks"
-    main(tasks_path)
+    main(root / "task_templates", root / "available_tasks")

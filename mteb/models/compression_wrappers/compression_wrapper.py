@@ -4,11 +4,10 @@ import logging
 import warnings
 from typing import TYPE_CHECKING, Any
 
-import torch
-
 from mteb.types import OutputDType
 
 if TYPE_CHECKING:
+    import torch
     from torch.utils.data import DataLoader
 
     from mteb.abstasks.task_metadata import TaskMetadata
@@ -45,6 +44,8 @@ class CompressionWrapper:
             output_dtype: The output data type to compress to. Has to be supported by the quantize_embeddings method.
             clipping_margin: Optional lower and upper percentiles to crop embeddings before integer quantization.
         """
+        import torch
+
         self.model = model
         self._quantization_level = output_dtype
         self.clipping_margin = None
@@ -77,12 +78,12 @@ class CompressionWrapper:
                 f"directly by the model."
             )
             logger.warning(msg)
-            warnings.warn(msg)
+            warnings.warn(msg, stacklevel=2)
         logger.info("Initialized CompressionWrapper.")
 
     @property
     def mteb_model_meta(self) -> ModelMeta | None:
-        """Return wrapped model meta data."""
+        """The wrapped model meta data."""
         return self.model.mteb_model_meta
 
     def encode(
@@ -114,6 +115,8 @@ class CompressionWrapper:
         Returns:
             The encoded and quantized input in an array of the shape (Number of sentences) x (Embedding dimension).
         """
+        import torch
+
         embeddings = self.model.encode(
             inputs,
             task_metadata=task_metadata,
@@ -145,6 +148,8 @@ class CompressionWrapper:
         Returns:
             The quantized embeddings.
         """
+        import torch
+
         torch_dtype = self._quantization_level.get_dtype()
         if self._quantization_level in [  # noqa: PLR6201
             OutputDType.FLOAT8_E4M3FN,
@@ -175,6 +180,8 @@ class CompressionWrapper:
                 embeddings = torch.clip(embeddings, cutoffs[0], cutoffs[1])
             mins, maxs = self._get_min_max_per_dim(embeddings)
             steps = (maxs - mins) / (2**num_bits - 1)
+            # Constant dimensions map to the lowest code without dividing by zero.
+            steps = torch.where(steps == 0, 1, steps)
             subtract = (
                 0
                 if self._quantization_level in [OutputDType.UINT8, OutputDType.UINT4]  # noqa: PLR6201
@@ -205,13 +212,15 @@ class CompressionWrapper:
         Returns:
             The minimum and maximum values per embedding dimension.
         """
+        import torch
+
         if len(embeddings) < self.min_embeds:
             msg = (
                 f"Estimating quantization parameters on less than {self.min_embeds} embeddings (only "
                 f"{len(embeddings)}). Parameters are likely unstable and results might not generalize."
             )
             logger.warning(msg)
-            warnings.warn(msg)
+            warnings.warn(msg, stacklevel=2)
 
         mins, maxs = (
             torch.min(embeddings, dim=0).values,

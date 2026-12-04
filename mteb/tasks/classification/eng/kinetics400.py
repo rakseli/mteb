@@ -4,14 +4,14 @@ from mteb.abstasks.classification import AbsTaskClassification
 from mteb.abstasks.task_metadata import TaskMetadata
 
 CITATION = r"""
-@misc{kay2017kineticshumanactionvideo,
-      title={The Kinetics Human Action Video Dataset},
-      author={Will Kay and Joao Carreira and Karen Simonyan and Brian Zhang and Chloe Hillier and Sudheendra Vijayanarasimhan and Fabio Viola and Tim Green and Trevor Back and Paul Natsev and Mustafa Suleyman and Andrew Zisserman},
-      year={2017},
-      eprint={1705.06950},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV},
-      url={https://arxiv.org/abs/1705.06950},
+@misc{kay_kinetics_2017,
+  title = {The Kinetics Human Action Video Dataset},
+  author = {Will Kay and Joao Carreira and Karen Simonyan and Brian Zhang and Chloe Hillier and Sudheendra Vijayanarasimhan and Fabio Viola and Tim Green and Trevor Back and Paul Natsev and Mustafa Suleyman and Andrew Zisserman},
+  year = {2017},
+  eprint = {1705.06950},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.CV},
+  url = {https://arxiv.org/abs/1705.06950},
 }
 """
 
@@ -19,7 +19,7 @@ CITATION = r"""
 class Kinetics400VAClassification(AbsTaskClassification):
     metadata = TaskMetadata(
         name="Kinetics400VA",
-        description="Kinetics-400 is a large-scale action recognition dataset containing 400 human action classes from YouTube videos. Each clip is approximately 10 seconds long.",
+        description="Kinetics-400 is a large-scale action recognition dataset containing 400 human action classes from YouTube videos. Each clip is approximately 10 seconds long. Sampled 25 random shard files from each official path list, capped at 10 per class across 400 classes (~3,970 train / ~4,000 test).",
         reference="https://arxiv.org/abs/1705.06950",
         dataset={
             "path": "mteb/kinetics-400",
@@ -34,7 +34,7 @@ class Kinetics400VAClassification(AbsTaskClassification):
             "2017-05-19",
             "2017-05-19",
         ),
-        domains=["Web", "Scene"],
+        domains=["Activity", "Web"],
         task_subtypes=["Activity recognition"],
         license="cc-by-4.0",
         annotations_creators="human-annotated",
@@ -54,7 +54,7 @@ class Kinetics400VAClassification(AbsTaskClassification):
 class Kinetics400VClassification(AbsTaskClassification):
     metadata = TaskMetadata(
         name="Kinetics400V",
-        description="Kinetics-400 is a large-scale action recognition dataset containing 400 human action classes from YouTube videos. Each clip is approximately 10 seconds long.",
+        description="Kinetics-400 is a large-scale action recognition dataset containing 400 human action classes from YouTube videos. Each clip is approximately 10 seconds long. Sampled 25 random shard files from each official path list, capped at 10 per class across 400 classes (~3,970 train / ~4,000 test).",
         reference="https://arxiv.org/abs/1705.06950",
         dataset={
             "path": "mteb/kinetics-400",
@@ -69,7 +69,7 @@ class Kinetics400VClassification(AbsTaskClassification):
             "2017-05-19",
             "2017-05-19",
         ),
-        domains=["Web", "Scene"],
+        domains=["Activity", "Web"],
         task_subtypes=["Activity recognition"],
         license="cc-by-4.0",
         annotations_creators="human-annotated",

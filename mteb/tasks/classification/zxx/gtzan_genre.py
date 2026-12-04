@@ -6,7 +6,7 @@ class GTZANGenre(AbsTaskClassification):
     metadata = TaskMetadata(
         name="GTZANGenre",
         description="Music Genre Classification (10 classes)",
-        reference="https://huggingface.co/datasets/silky1708/GTZAN-Genre",
+        reference="https://ieeexplore.ieee.org/abstract/document/1021072",
         dataset={
             "path": "mteb/gtzan-genre",
             "revision": "53efa094d18619a4e2bf36123192ec7a01a7d1bf",
@@ -25,7 +25,7 @@ class GTZANGenre(AbsTaskClassification):
         modalities=["audio"],
         sample_creation="found",
         bibtex_citation=r"""
-@article{1021072,
+@article{tzanetakis_musical_2002,
   author = {Tzanetakis, G. and Cook, P.},
   doi = {10.1109/TSA.2002.800560},
   journal = {IEEE Transactions on Speech and Audio Processing},

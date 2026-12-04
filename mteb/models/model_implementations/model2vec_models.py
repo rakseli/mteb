@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import logging
+import warnings
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from mteb.models.abs_encoder import AbsEncoder
 from mteb.models.model_meta import ModelMeta, ScoringFunction
+from mteb.models.sentence_transformer_wrapper import SentenceTransformerEncoderWrapper
 
+from .bekko_static_models import bekko_static_embedding_v1
 from .bge_models import bge_training_data
 
 if TYPE_CHECKING:
@@ -19,7 +22,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-MODEL2VEC_CITATION = """@software{minishlab2024model2vec,
+
+MODEL2VEC_CITATION = """@software{tulkens_model2vec_2024,
   author       = {Stephan Tulkens and {van Dongen}, Thomas},
   title        = {Model2Vec: Fast State-of-the-Art Static Embeddings},
   year         = {2024},
@@ -138,7 +142,7 @@ class Model2VecModel(AbsEncoder):
     def __init__(
         self,
         model_name: str,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """Wrapper for Model2Vec models.
 
@@ -147,6 +151,12 @@ class Model2VecModel(AbsEncoder):
             **kwargs: Additional arguments to pass to the wrapper.
         """
         from model2vec import StaticModel
+
+        warnings.warn(
+            "Model2VecModel is deprecated. Please use SentenceTransformerEncoderWrapper instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
         self.model_name = model_name
         self.model = StaticModel.from_pretrained(self.model_name)
@@ -166,12 +176,12 @@ class Model2VecModel(AbsEncoder):
 
 
 m2v_base_glove_subword = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/M2V_base_glove_subword",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="5f4f5ca159b7321a8b39739bba0794fa0debddf4",
+    revision="26cc9fcfb6f4f144b174d6b22e4b885f73fe5cf9",
     release_date="2024-09-21",
     n_parameters=int(103 * 1e6),
     n_embedding_parameters=int(103 * 1e6),
@@ -188,18 +198,16 @@ m2v_base_glove_subword = ModelMeta(
     training_datasets=bge_training_data,  # distilled
     public_training_code="https://github.com/MinishLab/model2vec",
     public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
 )
 
 
 m2v_base_glove = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/M2V_base_glove",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="38ebd7f10f71e67fa8db898290f92b82e9cfff2b",
+    revision="1d84d24b086580d886e36fb15f1973e0c04bad87",
     release_date="2024-09-21",
     n_parameters=int(102 * 1e6),
     n_embedding_parameters=int(102 * 1e6),
@@ -216,17 +224,15 @@ m2v_base_glove = ModelMeta(
     training_datasets=bge_training_data,  # distilled
     public_training_code="https://github.com/MinishLab/model2vec",
     public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
 )
 
 m2v_base_output = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/M2V_base_output",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="02460ae401a22b09d2c6652e23371398329551e2",
+    revision="0b86653131492ba2a858911d5ccf84ae774b40f3",
     release_date="2024-09-21",
     n_parameters=int(7.56 * 1e6),
     n_embedding_parameters=int(7.56 * 1e6),
@@ -243,17 +249,15 @@ m2v_base_output = ModelMeta(
     training_datasets=bge_training_data,  # distilled
     public_training_code="https://github.com/MinishLab/model2vec",
     public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
 )
 
 m2v_multilingual_output = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/M2V_multilingual_output",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="2cf4ec4e1f51aeca6c55cf9b93097d00711a6305",
+    revision="62144420694cbf4ebe8f3b0fe3c1c49d8a0724b5",
     release_date="2024-09-21",
     n_parameters=int(128 * 1e6),
     n_embedding_parameters=int(128 * 1e6),
@@ -270,17 +274,15 @@ m2v_multilingual_output = ModelMeta(
     training_datasets=None,
     public_training_code="https://github.com/MinishLab/model2vec",
     public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
 )
 
 potion_base_2m = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/potion-base-2M",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="86db093558fbced2072b929eb1690bce5272bd4b",
+    revision="389b9f64be5aa4ae7a6bc6fe95ef20ce485ae5da",
     release_date="2024-10-29",
     n_parameters=int(2 * 1e6),
     n_embedding_parameters=int(2 * 1e6),
@@ -296,18 +298,16 @@ potion_base_2m = ModelMeta(
     superseded_by=None,
     training_datasets=bge_training_data,  # distilled
     public_training_code="https://github.com/MinishLab/model2vec",
-    public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
+    public_training_data="https://huggingface.co/datasets/minishlab/tokenlearn-c4-en-bge-base-en-v1.5",
 )
 
 potion_base_4m = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/potion-base-4M",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="81b1802ada41afcd0987a37dc15e569c9fa76f04",
+    revision="9b3cff412d30be9ae8603fe10224c224f3401869",
     release_date="2024-10-29",
     n_parameters=int(3.78 * 1e6),
     n_embedding_parameters=int(3.78 * 1e6),
@@ -323,18 +323,16 @@ potion_base_4m = ModelMeta(
     superseded_by=None,
     training_datasets=bge_training_data,  # distilled
     public_training_code="https://github.com/MinishLab/model2vec",
-    public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
+    public_training_data="https://huggingface.co/datasets/minishlab/tokenlearn-c4-en-bge-base-en-v1.5",
 )
 
 potion_base_8m = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/potion-base-8M",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="dcbec7aa2d52fc76754ac6291803feedd8c619ce",
+    revision="bf8b056651a2c21b8d2565580b8569da283cab23",
     release_date="2024-10-29",
     n_parameters=int(7.56 * 1e6),
     n_embedding_parameters=int(7.56 * 1e6),
@@ -350,18 +348,16 @@ potion_base_8m = ModelMeta(
     superseded_by=None,
     training_datasets=bge_training_data,  # distilled
     public_training_code="https://github.com/MinishLab/model2vec",
-    public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
+    public_training_data="https://huggingface.co/datasets/minishlab/tokenlearn-c4-en-bge-base-en-v1.5",
 )
 
 potion_base_32m = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/potion-base-32M",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="fc914ed07732443f18799169a2571d427209c51d",
+    revision="1e5a03f8eeb2c98b928fbbd846f22f816360919f",
     release_date="2025-01-22",
     n_parameters=32302592,
     n_embedding_parameters=32302592,
@@ -377,18 +373,16 @@ potion_base_32m = ModelMeta(
     superseded_by=None,
     training_datasets=bge_training_data,  # distilled
     public_training_code="https://github.com/MinishLab/model2vec",
-    public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
+    public_training_data="https://huggingface.co/datasets/minishlab/tokenlearn-c4-en-bge-base-en-v1.5",
 )
 
 potion_retrieval_32m = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/potion-retrieval-32M",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="3c52220caac03b85ca0730a4cdbbe77b92db0a39",
+    revision="6fc8051fab2a1e0ee76689cf08c853792ac285e7",
     release_date="2025-01-23",
     n_parameters=32302592,
     n_embedding_parameters=32302592,
@@ -405,17 +399,15 @@ potion_retrieval_32m = ModelMeta(
     training_datasets=bge_training_data,  # adapted from a distilled base model
     public_training_code="https://github.com/MinishLab/model2vec",
     public_training_data=None,
-    citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
 )
 
 potion_multilingual_128m = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="minishlab/potion-multilingual-128M",
     model_type=["dense"],
     languages=_POTION_MULTILINGUAL_128M_LANGUAGES,
     open_weights=True,
-    revision="38ebd7f10f71e67fa8db898290f92b82e9cfff2a",
+    revision="73908c3438cf03b6a01bcb9611d62b23d0726f08",
     release_date="2025-05-23",
     n_parameters=128 * 1e6,
     n_embedding_parameters=128 * 1e6,
@@ -431,9 +423,303 @@ potion_multilingual_128m = ModelMeta(
     superseded_by=None,
     training_datasets=bge_training_data,  # distilled
     public_training_code="https://github.com/MinishLab/model2vec",
-    public_training_data=None,
+    public_training_data="https://huggingface.co/datasets/minishlab/tokenlearn-c4-multilingual-bge-m3",
+)
+
+potion_code_16m_v2 = ModelMeta(
+    loader=SentenceTransformerEncoderWrapper,
+    name="minishlab/potion-code-16M-v2",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    open_weights=True,
+    revision="d3daf3e31f36d78f75913030b8bdf4a505d5b833",
+    release_date="2026-07-08",
+    n_parameters=16244992,
+    n_embedding_parameters=16244992,
+    memory_usage_mb=62,
+    max_tokens=np.inf,
+    embed_dim=256,
+    license="mit",
+    similarity_fn_name=ScoringFunction.COSINE,
+    framework=["NumPy", "Sentence Transformers", "safetensors"],
+    reference="https://huggingface.co/minishlab/potion-code-16M-v2",
+    use_instructions=False,
+    adapted_from="nomic-ai/CodeRankEmbed",
+    superseded_by=None,
+    training_datasets={"CoRNStack"},
+    public_training_code="https://github.com/MinishLab/model2vec",
+    public_training_data=(
+        "https://huggingface.co/collections/nomic-ai/cornstack; "
+        "https://huggingface.co/datasets/minishlab/tokenlearn-cornstack-docs-coderankembed-v2; "
+        "https://huggingface.co/datasets/minishlab/tokenlearn-cornstack-queries-coderankembed-v2"
+    ),
+)
+
+blink_code_16m = ModelMeta(
+    loader=SentenceTransformerEncoderWrapper,
+    name="minishlab/blink-code-16M",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    open_weights=True,
+    revision="0a07cdda43248eb21100b34aefa15958a1e5ac17",
+    release_date="2026-11-24",
+    n_parameters=16_000_000,
+    n_embedding_parameters=16_000_000,
+    memory_usage_mb=61,
+    max_tokens=np.inf,
+    embed_dim=256,
+    license="mit",
+    similarity_fn_name=ScoringFunction.COSINE,
+    framework=["NumPy", "Sentence Transformers", "safetensors"],
+    reference="https://huggingface.co/minishlab/blink-code-16M",
+    use_instructions=False,
+    adapted_from="nomic-ai/CodeRankEmbed",
+    superseded_by=None,
+    # Contrastive training uses the train splits of these CoIR tasks (StackOverflowQA has none), with every test
+    # query and relevant test document removed, plus CoRNStack.
+    training_datasets={
+        "CoRNStack",
+        "AppsRetrieval",
+        "CodeFeedbackMT",
+        "CodeFeedbackST",
+        "CodeSearchNetCCRetrieval",
+        "CodeTransOceanContest",
+        "CodeTransOceanDL",
+        "CosQA",
+        "COIRCodeSearchNetRetrieval",
+        "SyntheticText2SQL",
+    },
+    public_training_code=None,
+    public_training_data="https://huggingface.co/minishlab/blink-code-16M#training",
     citation=MODEL2VEC_CITATION,
-    extra_requirements_groups=["model2vec"],
+)
+
+# Distilled from bge-base-en-v1.5, then trained on LightOn's data. The hard-negative data
+# (lightonai/embeddings-fine-tuning-filtered-en) contains FiQA, NQ, HotpotQA, MS MARCO, FEVER, SQuAD v2,
+# TriviaQA, MIRACL and MLDR. From the contrastive pairs (lightonai/embeddings-pre-training-curated),
+# only sources that are MTEB datasets themselves are listed, as for nomic_training_data.
+_BLINK_TRAINING_DATASETS = bge_training_data | {
+    "FEVER",
+    "FEVERHardNegatives",
+    "NanoFEVERRetrieval",
+    "FiQA2018",
+    "NanoFiQA2018Retrieval",
+    "HotpotQA",
+    "HotpotQAHardNegatives",
+    "NanoHotpotQARetrieval",
+    "MSMARCO",
+    "MSMARCOHardNegatives",
+    "NanoMSMARCORetrieval",
+    "NQ",
+    "NQHardNegatives",
+    "NanoNQRetrieval",
+    "MIRACLRetrieval",
+    "MultiLongDocRetrieval",
+    # amazon_reviews, amazon_qa
+    "AmazonCounterfactualClassification",
+    "AmazonPolarityClassification",
+    "AmazonReviewsClassification",
+    # stackexchange
+    "StackExchangeClustering",
+    "StackExchangeClusteringP2P",
+    "StackExchangeClustering.v2",
+    "StackExchangeClusteringP2P.v2",
+    # reddit
+    "RedditClustering",
+    "RedditClusteringP2P",
+    "RedditClustering.v2",
+    "RedditClusteringP2P.v2",
+    # quora
+    "QuoraRetrieval",
+    "NanoQuoraRetrieval",
+    # beir_dbpedia
+    "DBPedia",
+    "DBPediaHardNegatives",
+    "NanoDBPediaRetrieval",
+    # yahoo
+    "YahooAnswersTopicsClassification",
+}
+
+blink_8m = ModelMeta(
+    loader=SentenceTransformerEncoderWrapper,
+    name="minishlab/blink-8M",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    open_weights=True,
+    revision="593ed556e9a417e80b3b251a28ba8f412bed026e",
+    release_date="2026-11-12",
+    n_parameters=7680000,
+    n_embedding_parameters=7680000,
+    memory_usage_mb=29,
+    max_tokens=np.inf,
+    embed_dim=256,
+    license="mit",
+    similarity_fn_name=ScoringFunction.COSINE,
+    framework=["NumPy", "Sentence Transformers", "safetensors"],
+    reference="https://huggingface.co/minishlab/blink-8M",
+    use_instructions=False,
+    adapted_from="BAAI/bge-base-en-v1.5",
+    superseded_by=None,
+    training_datasets=_BLINK_TRAINING_DATASETS,
+    public_training_code=None,
+    public_training_data=(
+        "https://huggingface.co/datasets/minishlab/tokenlearn-c4-en-bge-base-en-v1.5; "
+        "https://huggingface.co/datasets/lightonai/embeddings-pre-training-curated; "
+        "https://huggingface.co/datasets/lightonai/embeddings-fine-tuning-filtered-en"
+    ),
+    citation=MODEL2VEC_CITATION,
+)
+
+_BLINK_MULTILINGUAL_64M_LANGUAGES = [
+    "afr-Latn",
+    "amh-Ethi",
+    "ara-Arab",
+    "asm-Beng",
+    "ast-Latn",
+    "aze-Latn",
+    "bel-Cyrl",
+    "ben-Beng",
+    "bre-Latn",
+    "bul-Cyrl",
+    "cat-Latn",
+    "ceb-Latn",
+    "ces-Latn",
+    "ckb-Arab",
+    "cos-Latn",
+    "cym-Latn",
+    "dan-Latn",
+    "deu-Latn",
+    "ell-Grek",
+    "eng-Latn",
+    "epo-Latn",
+    "est-Latn",
+    "eus-Latn",
+    "fao-Latn",
+    "fas-Arab",
+    "fil-Latn",
+    "fin-Latn",
+    "fra-Latn",
+    "fry-Latn",
+    "gla-Latn",
+    "gle-Latn",
+    "glg-Latn",
+    "guj-Gujr",
+    "hat-Latn",
+    "hau-Latn",
+    "haw-Latn",
+    "heb-Hebr",
+    "hin-Deva",
+    "hmn-Latn",
+    "hrv-Latn",
+    "hun-Latn",
+    "hye-Armn",
+    "ibo-Latn",
+    "ilo-Latn",
+    "ind-Latn",
+    "isl-Latn",
+    "ita-Latn",
+    "jav-Latn",
+    "jpn-Jpan",
+    "kan-Knda",
+    "kat-Geor",
+    "kaz-Cyrl",
+    "khm-Khmr",
+    "kin-Latn",
+    "kir-Cyrl",
+    "kor-Kore",
+    "kur-Latn",
+    "lao-Laoo",
+    "lat-Latn",
+    "lav-Latn",
+    "lit-Latn",
+    "ltz-Latn",
+    "mal-Mlym",
+    "mar-Deva",
+    "min-Latn",
+    "mkd-Cyrl",
+    "mlg-Latn",
+    "mlt-Latn",
+    "mon-Cyrl",
+    "mri-Latn",
+    "msa-Latn",
+    "mya-Mymr",
+    "nep-Deva",
+    "nld-Latn",
+    "nor-Latn",
+    "nya-Latn",
+    "oci-Latn",
+    "ori-Orya",
+    "pan-Guru",
+    "pap-Latn",
+    "pol-Latn",
+    "por-Latn",
+    "pus-Arab",
+    "ron-Latn",
+    "rus-Cyrl",
+    "sin-Sinh",
+    "slk-Latn",
+    "slv-Latn",
+    "smo-Latn",
+    "sna-Latn",
+    "snd-Arab",
+    "som-Latn",
+    "sot-Latn",
+    "spa-Latn",
+    "sqi-Latn",
+    "srp-Cyrl",
+    "ssw-Latn",
+    "sun-Latn",
+    "swa-Latn",
+    "swe-Latn",
+    "tam-Taml",
+    "tat-Cyrl",
+    "tel-Telu",
+    "tgk-Cyrl",
+    "tha-Thai",
+    "tsn-Latn",
+    "tur-Latn",
+    "ukr-Cyrl",
+    "urd-Arab",
+    "uzb-Latn",
+    "vie-Latn",
+    "xho-Latn",
+    "yid-Hebr",
+    "yor-Latn",
+    "zho-Hans",
+    "zul-Latn",
+]
+
+blink_multilingual_64m = ModelMeta(
+    loader=SentenceTransformerEncoderWrapper,
+    name="minishlab/blink-multilingual-64M",
+    model_type=["dense"],
+    languages=_BLINK_MULTILINGUAL_64M_LANGUAGES,
+    open_weights=True,
+    revision="8291e7817257ab288b079c8998181fd431d86a93",
+    release_date="2026-11-18",
+    n_parameters=64_000_000,
+    n_embedding_parameters=64_000_000,
+    memory_usage_mb=244,
+    max_tokens=np.inf,
+    embed_dim=256,
+    license="mit",
+    similarity_fn_name=ScoringFunction.COSINE,
+    framework=["NumPy", "safetensors", "Sentence Transformers"],
+    reference="https://huggingface.co/minishlab/blink-multilingual-64M",
+    use_instructions=False,
+    adapted_from="BAAI/bge-m3",
+    superseded_by=None,
+    # Contrastive pairs come from hotchpotch/bekko-embedding-v1-unsupervised: bekko's own selection, plus mMARCO
+    # (10 languages), OPUS-100, WikiMatrix, WikiTitles, FineWiki, CC-News, SWIM-IR and more NLLB bitext.
+    training_datasets=bekko_static_embedding_v1.training_datasets
+    | {
+        "MMarcoRetrievalMultilingual",
+        "VoyageMMarcoReranking",
+        "OpusSlovakEnglishBitextMining",
+    },
+    public_training_code=None,
+    public_training_data="https://huggingface.co/datasets/hotchpotch/bekko-embedding-v1-unsupervised",
+    citation=MODEL2VEC_CITATION,
 )
 
 pubmed_bert_100k = ModelMeta(
@@ -442,7 +728,7 @@ pubmed_bert_100k = ModelMeta(
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="bac5e3b12fb8c650e92a19c41b436732c4f16e9e",
+    revision="abb836b5d47e22ec27e3e64d8c76ece100dbb3a8",
     release_date="2025-01-03",
     n_parameters=1 * 1e5,
     n_embedding_parameters=1 * 1e5,
@@ -468,7 +754,7 @@ pubmed_bert_500k = ModelMeta(
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="34ba71e35c393fdad7ed695113f653feb407b16b",
+    revision="71f65d59ddf416f7c2dbf5580ebaa70b6bec7707",
     release_date="2025-01-03",
     n_parameters=5 * 1e5,
     n_embedding_parameters=5 * 1e5,
@@ -494,7 +780,7 @@ pubmed_bert_1m = ModelMeta(
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="2b7fed222594708da6d88bcda92ae9b434b7ddd1",
+    revision="f09981510cfaaab2ccbc4890e4511d9116631e87",
     release_date="2025-01-03",
     n_parameters=1 * 1e6,
     n_embedding_parameters=1 * 1e6,
@@ -515,12 +801,12 @@ pubmed_bert_1m = ModelMeta(
 )
 
 pubmed_bert_2m = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="NeuML/pubmedbert-base-embeddings-2M",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="1d7bbe04d6713e425161146bfdc71473cbed498a",
+    revision="175c20e200ec8780103bb998e1018df0b704a64b",
     release_date="2025-01-03",
     n_parameters=1.95 * 1e6,
     n_embedding_parameters=1.95 * 1e6,
@@ -537,16 +823,15 @@ pubmed_bert_2m = ModelMeta(
     training_datasets=set(),
     public_training_code="https://huggingface.co/NeuML/pubmedbert-base-embeddings-2M#training",
     public_training_data="https://pubmed.ncbi.nlm.nih.gov/download/",
-    extra_requirements_groups=["model2vec"],
 )
 
 pubmed_bert_8m = ModelMeta(
-    loader=Model2VecModel,
+    loader=SentenceTransformerEncoderWrapper,
     name="NeuML/pubmedbert-base-embeddings-8M",
     model_type=["dense"],
     languages=["eng-Latn"],
     open_weights=True,
-    revision="387d350015e963744f4fafe56a574b7cd48646c9",
+    revision="b6a0de4964b05d69fea61532cd6ae1241a3ee9fd",
     release_date="2025-01-03",
     n_parameters=7.81 * 1e6,
     n_embedding_parameters=7.81 * 1e6,
@@ -563,5 +848,4 @@ pubmed_bert_8m = ModelMeta(
     training_datasets=set(),
     public_training_code="https://huggingface.co/NeuML/pubmedbert-base-embeddings-8M#training",
     public_training_data="https://pubmed.ncbi.nlm.nih.gov/download/",
-    extra_requirements_groups=["model2vec"],
 )

@@ -2,7 +2,7 @@ from mteb.models import ModelMeta
 from mteb.models.instruct_wrapper import InstructSentenceTransformerModel
 from mteb.types import PromptType
 
-REASONIR_CITATION = """@article{shao2025reasonir,
+REASONIR_CITATION = """@article{shao_reasonir_2025,
       title={ReasonIR: Training Retrievers for Reasoning Tasks},
       author={Rulin Shao and Rui Qiao and Varsha Kishore and Niklas Muennighoff and Xi Victoria Lin and Daniela Rus and Bryan Kian Hsiang Low and Sewon Min and Wen-tau Yih and Pang Wei Koh and Luke Zettlemoyer},
       year={2025},
@@ -94,6 +94,27 @@ _prompts_dict = {
     },
     "BrightPonyLongRetrieval": {
         "query": "Given a Pony question, retrieve relevant documents that help answer the question"
+    },
+    "BrightProBiologyRetrieval": {
+        "query": "Given a Biology post, retrieve relevant passages that help answer the post"
+    },
+    "BrightProEarthScienceRetrieval": {
+        "query": "Given an Earth Science post, retrieve relevant passages that help answer the post"
+    },
+    "BrightProEconomicsRetrieval": {
+        "query": "Given an Economics post, retrieve relevant passages that help answer the post"
+    },
+    "BrightProPsychologyRetrieval": {
+        "query": "Given a Psychology post, retrieve relevant passages that help answer the post"
+    },
+    "BrightProRoboticsRetrieval": {
+        "query": "Given a Robotics post, retrieve relevant passages that help answer the post"
+    },
+    "BrightProStackoverflowRetrieval": {
+        "query": "Given a Stack Overflow post, retrieve relevant passages that help answer the post"
+    },
+    "BrightProSustainableLivingRetrieval": {
+        "query": "Given a Sustainable Living post, retrieve relevant passages that help answer the post"
     },
 }
 

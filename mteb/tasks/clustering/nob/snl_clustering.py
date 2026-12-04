@@ -48,7 +48,7 @@ class SNLClustering(AbsTaskClusteringLegacy):
         task_subtypes=["Thematic clustering"],
         sample_creation="found",
         bibtex_citation=r"""
-@mastersthesis{navjord2023beyond,
+@mastersthesis{navjord_extractive_2023,
   author = {Navjord, J{\o}rgen Johnsen and Korsvik, Jon-Mikkel Ryen},
   school = {Norwegian University of Life Sciences, {\AA}s},
   title = {Beyond extractive: advancing abstractive automatic text summarization in Norwegian with transformers},
@@ -83,9 +83,11 @@ class SNLClustering(AbsTaskClusteringLegacy):
                 raise ValueError(f"Expected {len(documents)} labels, got {len(labels)}")
 
             rng = random.Random(42)  # local only seed
-            pairs = list(zip(documents, labels))
+            pairs = list(zip(documents, labels, strict=True))
             rng.shuffle(pairs)
-            documents, labels = (list(collection) for collection in zip(*pairs))
+            documents, labels = (
+                list(collection) for collection in zip(*pairs, strict=True)
+            )
 
             # reduce size of dataset to not have too large datasets in the clustering task
             documents_batched = list(batched(documents, 512))[:4]

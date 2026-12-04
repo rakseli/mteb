@@ -10,7 +10,7 @@ class STS14VisualSTS(AbsTaskSTS):
             "revision": "0a54520fac778d76f3009f7cb7290ad4c7ffc678",
         },
         description="SemEval STS 2014 dataset. Currently only the English dataset."
-        + "rendered into images.",
+        "rendered into images.",
         reference="https://arxiv.org/abs/2402.08183/",
         type="VisualSTS(eng)",
         category="i2i",
@@ -26,7 +26,7 @@ class STS14VisualSTS(AbsTaskSTS):
         dialect=[],
         sample_creation="rendered",
         bibtex_citation=r"""
-@article{xiao2024pixel,
+@article{xiao_pixel_2024,
   author = {Xiao, Chenghao and Huang, Zhuoxu and Chen, Danlu and Hudson, G Thomas and Li, Yizhi and Duan, Haoran and Lin, Chenghua and Fu, Jie and Han, Jungong and Moubayed, Noura Al},
   journal = {arXiv preprint arXiv:2402.08183},
   title = {Pixel Sentence Representation Learning},

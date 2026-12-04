@@ -1,29 +1,26 @@
 from __future__ import annotations
 
 import logging
-import sys
 import warnings
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
-import torch
+import numpy as np
+from tqdm.auto import tqdm
+from typing_extensions import deprecated
 
 from mteb._requires_package import _is_package_available
-from mteb.types import OutputDType, PromptType
+from mteb.types import PromptType
 
-from .abs_encoder import AbsEncoder
+from .abs_encoder import AbsEncoder, PromptSource
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from torch.utils.data import DataLoader
+    from typing_extensions import Unpack
 
     from mteb.abstasks.task_metadata import TaskMetadata
-    from mteb.types import Array, BatchedInput
-
-if sys.version_info >= (3, 13):
-    from warnings import deprecated
-else:
-    from typing_extensions import deprecated
+    from mteb.types import Array, BatchedInput, EncodeKwargs
 
 
 logger = logging.getLogger(__name__)
@@ -38,8 +35,8 @@ def instruct_wrapper(
     mode: str,
     instruction_template: str | Callable[[str, PromptType | None], str] | None = None,
     device: str | None = None,
-    **kwargs,
-):
+    **kwargs: Any,
+) -> AbsEncoder:
     """Instruct wrapper for models. Uses GritLM to pass instructions to the model.
 
     It's recommended to use `InstructSentenceTransformerModel` instead of this wrapper for models.
@@ -61,13 +58,13 @@ def instruct_wrapper(
         raise ImportError(
             f"gritlm is required for {model_name_or_path}. Please install with `pip install mteb[gritlm]`."
         )
-    from gritlm import GritLM  # type: ignore[import]
+    from gritlm import GritLM  # type: ignore[import-not-found]
 
     @deprecated(
         "`instruct_wrapper` is deprecated and will be removed in future versions. "
         "Please use `InstructSentenceTransformerModel` instead."
     )
-    class InstructGritLMModel(GritLM, AbsEncoder):
+    class InstructGritLMModel(GritLM, AbsEncoder):  # type: ignore[misc]
         def __init__(
             self,
             model_name_or_path: str,
@@ -76,8 +73,8 @@ def instruct_wrapper(
             instruction_template: str
             | Callable[[str, PromptType | None], str]
             | None = None,
-            **kwargs,
-        ):
+            **kwargs: Any,
+        ) -> None:
             if (
                 isinstance(instruction_template, str)
                 and "{instruction}" not in instruction_template
@@ -106,13 +103,15 @@ def instruct_wrapper(
         def encode(
             self,
             inputs: DataLoader[BatchedInput],
-            *args,
+            *args: Any,
             task_metadata: TaskMetadata,
             hf_split: str,
             hf_subset: str,
             prompt_type: PromptType | None = None,
             **kwargs: Any,
         ) -> Array:
+            import torch
+
             instruction = self.get_instruction(task_metadata, prompt_type)
 
             if self.instruction_template:
@@ -124,8 +123,8 @@ def instruct_wrapper(
             )
             embeddings = super().encode(  # type: ignore[safe-super,call-arg]
                 _inputs,  # type: ignore[arg-type]
-                instruction=instruction,
                 *args,
+                instruction=instruction,
                 **kwargs,
             )
             if isinstance(embeddings, torch.Tensor):
@@ -139,7 +138,12 @@ def instruct_wrapper(
 
 
 class InstructSentenceTransformerModel(AbsEncoder):
-    """Instruction wrapper for Sentence Transformer models."""
+    """Instruction wrapper for Sentence Transformer models.
+
+    Supports both text-only and multimodal (text + image + audio + video) inputs.
+    When the input dataset exposes image/audio/video features, the encode method
+    builds per-sample modality dicts and applies the appropriate collator.
+    """
 
     def __init__(  # noqa: PLR0913
         self,
@@ -155,13 +159,20 @@ class InstructSentenceTransformerModel(AbsEncoder):
         padding_side: str | None = None,
         add_eos_token: bool = False,
         prompts_dict: dict[str, str] | None = None,
+        prompt_priority: Sequence[PromptSource | str] | None = None,
         include_prompt: bool = True,
         embed_dim: int | None = None,
+        fps: float | None = None,
+        max_frames: int | None = None,
+        num_frames: int | None = None,
+        min_frames: int = 1,
+        target_sampling_rate: int | None = None,
+        max_samples: int | None = None,
         **kwargs: Any,
     ):
         """Instruct Sentence Transformer Wrapper. Wrapper that passes instructions to the Sentence Transformer model.
 
-        Applied for models like e5-instruct, jasper, etc.
+        Applied for models like e5-instruct, jasper, qwen3-vl-embedding, etc.
 
         Arguments:
             model_name: Model name of the sentence transformers model.
@@ -174,8 +185,18 @@ class InstructSentenceTransformerModel(AbsEncoder):
             add_eos_token: Whether to add the eos token to each input example.
             prompts_dict: Dictionary of task names to prompt names. If task name is missing in the dict or prompts dict is None, prompt from task metadata or
                 AbsTask.abstask_prompt will be used.
+            prompt_priority: Order in which instruction sources (`PromptSource`) are checked. If None, the default
+                order of `AbsEncoder.prompt_priority` is used. Putting `PromptSource.DEFAULT_TASK_PROMPT` before
+                `PromptSource.TASK_TYPE_PROMPT` and `PromptSource.ENCODE_TYPE_PROMPT` prefers the prompt from the task
+                metadata over generic prompts in `prompts_dict`.
             include_prompt: Whether to include the prompt tokens in the pooling.
             embed_dim: The embedding dimension of the model to use.
+            fps: Target frames per second for video sampling (multimodal inputs only).
+            max_frames: Maximum number of video frames to sample (multimodal inputs only).
+            num_frames: Fixed number of video frames to sample (multimodal inputs only).
+            min_frames: Minimum number of video frames in FPS mode (multimodal inputs only).
+            target_sampling_rate: Audio target sampling rate (multimodal inputs only). Defaults to 16000 when an audio/video collator is applied.
+            max_samples: Audio maximum number of samples (multimodal inputs only).
             **kwargs: Kwargs for Sentence Transformer model.
         """
         from sentence_transformers import SentenceTransformer
@@ -191,6 +212,10 @@ class InstructSentenceTransformerModel(AbsEncoder):
             logger.warning(
                 "No instruction template provided. Instructions will be used as-is."
             )
+        if prompt_priority is not None:
+            self.prompt_priority = [
+                PromptSource.from_str(source) for source in prompt_priority
+            ]
 
         self.instruction_template = instruction_template
         tokenizer_params: dict[str, Any] = {}
@@ -219,6 +244,12 @@ class InstructSentenceTransformerModel(AbsEncoder):
             self.model.set_pooling_include_prompt(include_prompt=False)
         self.apply_instruction_to_passages = apply_instruction_to_passages
         self.prompts_dict = prompts_dict
+        self.fps = fps
+        self.max_frames = max_frames
+        self.num_frames = num_frames
+        self.min_frames = min_frames
+        self.target_sampling_rate = target_sampling_rate
+        self.max_samples = max_samples
 
     def encode(
         self,
@@ -228,7 +259,7 @@ class InstructSentenceTransformerModel(AbsEncoder):
         hf_split: str,
         hf_subset: str,
         prompt_type: PromptType | None = None,
-        **kwargs: Any,
+        **kwargs: Unpack[EncodeKwargs],
     ) -> Array:
         """Encodes the given sentences using the encoder.
 
@@ -252,26 +283,7 @@ class InstructSentenceTransformerModel(AbsEncoder):
         Returns:
             The encoded input in a numpy array or torch tensor of the shape (Number of sentences) x (Embedding dimension).
         """
-        sentences = [text for batch in inputs for text in batch["text"]]
-        instruction: str | None
-        instruction = self.get_task_instruction(task_metadata, prompt_type)
-
-        if "precision" in kwargs and self.mteb_model_meta is not None:
-            existing_experiment_kwargs = self.mteb_model_meta.experiment_kwargs
-            output_dtype = OutputDType.from_str(kwargs["precision"])  # type: ignore[typeddict-item]
-            if existing_experiment_kwargs is not None:
-                existing_experiment_kwargs["output_dtypes"] = output_dtype  # type: ignore[index]
-            else:
-                existing_experiment_kwargs = {"output_dtypes": output_dtype.value}
-            logger.warning(
-                f"The 'precision' argument passed in encode_kwargs setting output_dtypes to {output_dtype.value}."
-            )
-            self.mteb_model_meta = self.mteb_model_meta.model_copy(
-                update={
-                    "experiment_kwargs": existing_experiment_kwargs,
-                },
-                deep=True,
-            )
+        instruction: str | None = self.get_task_instruction(task_metadata, prompt_type)
 
         # to passage prompts won't be applied to passages
         if (
@@ -288,13 +300,65 @@ class InstructSentenceTransformerModel(AbsEncoder):
                 f"Using instruction: '{instruction}' for task: '{task_metadata.name}'"
             )
 
-        embeddings = self.model.encode(
-            sentences,
-            prompt=instruction,
-            **kwargs,
-        )
+        features = inputs.dataset.features  # type: ignore[attr-defined]
+        has_video = "video" in features
+        has_audio = "audio" in features
+        is_multimodal = has_video or has_audio or "image" in features
 
-        if isinstance(embeddings, torch.Tensor):
-            # sometimes in kwargs can be return_tensors=True
-            embeddings = embeddings.cpu().detach().float().numpy()
+        if has_video:
+            from mteb.models.modality_collators import VideoCollator
+
+            inputs.collate_fn = VideoCollator(
+                target_sampling_rate=self.target_sampling_rate or 16000,
+                fps=self.fps,
+                max_frames=self.max_frames,
+                num_frames=self.num_frames,
+                max_samples=self.max_samples,
+                min_frames=self.min_frames,
+            )
+        elif has_audio:
+            from mteb.models.modality_collators import AudioCollator
+
+            inputs.collate_fn = AudioCollator(
+                target_sampling_rate=self.target_sampling_rate or 16000,
+                max_samples=self.max_samples,
+            )
+
+        if is_multimodal:
+            _modality_keys = {"text", "image", "audio", "video"}
+            all_embeddings = []
+            for batch in tqdm(inputs, desc="Building multimodal embeddings"):
+                modality_batch = {k: v for k, v in batch.items() if k in _modality_keys}
+                if "video" in modality_batch:
+                    # sentence-transformers' video format, which passes the frames'
+                    # timing to the processor
+                    modality_batch["video"] = [
+                        {"array": video, "video_metadata": metadata}
+                        if video is not None
+                        else None
+                        for video, metadata in zip(
+                            batch["video"], batch["video_metadata"], strict=True
+                        )
+                    ]
+                batched_input = [
+                    dict(zip(modality_batch, sample, strict=True))
+                    for sample in zip(*modality_batch.values(), strict=True)
+                ]
+
+                embeddings = self.model.encode(
+                    batched_input, prompt=instruction, **kwargs
+                )
+                all_embeddings.append(embeddings)
+
+            return cast("Array", np.concatenate(all_embeddings, axis=0))
+
+        sentences = [text for batch in inputs for text in batch["text"]]
+        embeddings = cast(
+            "Array",
+            self.model.encode(
+                sentences,
+                prompt=instruction,
+                **kwargs,
+            ),
+        )
         return embeddings

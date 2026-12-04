@@ -53,7 +53,9 @@
                     "max_relevant_docs_per_query": 2,
                     "unique_relevant_docs": 116
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 304059,
+                "num_queries": 111
             },
             "english": {
                 "num_samples": 32907844,
@@ -81,7 +83,9 @@
                     "max_relevant_docs_per_query": 3,
                     "unique_relevant_docs": 908
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 32907100,
+                "num_queries": 744
             },
             "finnish": {
                 "num_samples": 1910011,
@@ -109,7 +113,9 @@
                     "max_relevant_docs_per_query": 3,
                     "unique_relevant_docs": 1186
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 1908757,
+                "num_queries": 1254
             },
             "russian": {
                 "num_samples": 9598499,
@@ -137,7 +143,9 @@
                     "max_relevant_docs_per_query": 3,
                     "unique_relevant_docs": 1100
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 9597504,
+                "num_queries": 995
             },
             "korean": {
                 "num_samples": 1496547,
@@ -165,10 +173,14 @@
                     "max_relevant_docs_per_query": 3,
                     "unique_relevant_docs": 397
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 1496126,
+                "num_queries": 421
             },
             "japanese": {
                 "num_samples": 7000747,
+                "num_queries": 720,
+                "num_documents": 7000027,
                 "number_of_characters": 1035816982,
                 "documents_text_statistics": {
                     "total_text_length": 1035803963,
@@ -178,6 +190,8 @@
                     "unique_texts": 6982048
                 },
                 "documents_image_statistics": null,
+                "documents_audio_statistics": null,
+                "documents_video_statistics": null,
                 "queries_text_statistics": {
                     "total_text_length": 13019,
                     "min_text_length": 6,
@@ -186,12 +200,17 @@
                     "unique_texts": 720
                 },
                 "queries_image_statistics": null,
+                "queries_audio_statistics": null,
+                "queries_video_statistics": null,
                 "relevant_docs_statistics": {
                     "num_relevant_docs": 923,
                     "min_relevant_docs_per_query": 1,
                     "average_relevant_docs_per_query": 1.2819444444444446,
                     "max_relevant_docs_per_query": 3,
-                    "unique_relevant_docs": 880
+                    "unique_relevant_docs": 880,
+                    "num_missing_query_ids": 0,
+                    "num_missing_corpus_ids": 0,
+                    "queries_with_all_gold_black_or_white": 0
                 },
                 "top_ranked_statistics": null
             },
@@ -221,7 +240,9 @@
                     "max_relevant_docs_per_query": 2,
                     "unique_relevant_docs": 600
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 548224,
+                "num_queries": 646
             },
             "thai": {
                 "num_samples": 570045,
@@ -249,7 +270,9 @@
                     "max_relevant_docs_per_query": 3,
                     "unique_relevant_docs": 1163
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 568855,
+                "num_queries": 1190
             },
             "swahili": {
                 "num_samples": 137359,
@@ -277,7 +300,9 @@
                     "max_relevant_docs_per_query": 3,
                     "unique_relevant_docs": 552
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 136689,
+                "num_queries": 670
             },
             "arabic": {
                 "num_samples": 2107667,
@@ -305,7 +330,9 @@
                     "max_relevant_docs_per_query": 3,
                     "unique_relevant_docs": 1138
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 2106586,
+                "num_queries": 1081
             },
             "indonesian": {
                 "num_samples": 1470228,
@@ -333,8 +360,12 @@
                     "max_relevant_docs_per_query": 3,
                     "unique_relevant_docs": 886
                 },
-                "top_ranked_statistics": null
+                "top_ranked_statistics": null,
+                "num_documents": 1469399,
+                "num_queries": 829
             }
-        }
+        },
+        "num_documents": 58043326,
+        "num_queries": 8661
     }
 }

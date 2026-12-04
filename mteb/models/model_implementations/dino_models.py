@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Literal
 
-import torch
 from tqdm.auto import tqdm
 
 from mteb.models.abs_encoder import AbsEncoder
@@ -24,9 +23,14 @@ class DINOModel(AbsEncoder):
         self,
         model_name: str,
         revision: str,
-        device: str = "cuda" if torch.cuda.is_available() else "cpu",
+        device: str | None = None,
         **kwargs: Any,
     ):
+        import torch
+
+        if device is None:
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+
         from transformers import AutoImageProcessor, AutoModel
 
         self.model_name = model_name
@@ -52,7 +56,9 @@ class DINOModel(AbsEncoder):
         show_progress_bar: bool = True,
         pooling: Literal["cls", "mean"] = "cls",
         **kwargs: Any,
-    ):
+    ) -> Array:
+        import torch
+
         all_image_embeddings = []
 
         with torch.no_grad():
@@ -95,9 +101,9 @@ class DINOModel(AbsEncoder):
 
         if text_embeddings is not None and image_embeddings is not None:
             raise ValueError("DINO models only support image encoding.")
-        elif text_embeddings is not None:
+        if text_embeddings is not None:
             return text_embeddings
-        elif image_embeddings is not None:
+        if image_embeddings is not None:
             return image_embeddings
         raise ValueError("No text or image data found.")
 
@@ -130,13 +136,16 @@ dinov2_small = ModelMeta(
     similarity_fn_name=ScoringFunction.COSINE,
     use_instructions=False,
     training_datasets=dinov2_training_datasets,
-    citation="""@misc{oquab2023dinov2,
-      title={DINOv2: Learning Robust Visual Features without Supervision},
-      author={Maxime Oquab and Timothée Darcet and Théo Moutakanni and Huy Vo and Marc Szafraniec and Vasil Khalidov and Pierre Fernandez and Daniel Haziza and Francisco Massa and Alaaeldin El-Nouby and Mahmoud Assran and Nicolas Ballas and Wojciech Galuba and Russell Howes and Po-Yao Huang and Shang-Wen Li and Ishan Misra and Michael Rabbat and Vasu Sharma and Gabriel Synnaeve and Hu Xu and Hervé Jegou and Julien Mairal and Patrick Labatut and Armand Joulin and Piotr Bojanowski},
-      year={2023},
-      eprint={2304.07193},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV}
+    citation="""@article{oquab_dinov2_2024,
+  archiveprefix = {arXiv},
+  author = {Maxime Oquab and Timoth{\\'e}e Darcet and Th{\\'e}o Moutakanni and Huy V. Vo and Marc Szafraniec and Vasil Khalidov and Pierre Fernandez and Daniel HAZIZA and Francisco Massa and Alaaeldin El-Nouby and Mido Assran and Nicolas Ballas and Wojciech Galuba and Russell Howes and Po-Yao Huang and Shang-Wen Li and Ishan Misra and Michael Rabbat and Vasu Sharma and Gabriel Synnaeve and Hu Xu and Herve Jegou and Julien Mairal and Patrick Labatut and Armand Joulin and Piotr Bojanowski},
+  eprint = {2304.07193},
+  issn = {2835-8856},
+  journal = {Transactions on Machine Learning Research},
+  note = {Featured Certification},
+  title = {{DINO}v2: Learning Robust Visual Features without Supervision},
+  url = {https://openreview.net/forum?id=a68SUt6zFt},
+  year = {2024},
 }""",
 )
 
@@ -162,13 +171,16 @@ dinov2_base = ModelMeta(
     similarity_fn_name=ScoringFunction.COSINE,
     use_instructions=False,
     training_datasets=dinov2_training_datasets,
-    citation="""@misc{oquab2023dinov2,
-      title={DINOv2: Learning Robust Visual Features without Supervision},
-      author={Maxime Oquab and Timothée Darcet and Théo Moutakanni and Huy Vo and Marc Szafraniec and Vasil Khalidov and Pierre Fernandez and Daniel Haziza and Francisco Massa and Alaaeldin El-Nouby and Mahmoud Assran and Nicolas Ballas and Wojciech Galuba and Russell Howes and Po-Yao Huang and Shang-Wen Li and Ishan Misra and Michael Rabbat and Vasu Sharma and Gabriel Synnaeve and Hu Xu and Hervé Jegou and Julien Mairal and Patrick Labatut and Armand Joulin and Piotr Bojanowski},
-      year={2023},
-      eprint={2304.07193},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV}
+    citation="""@article{oquab_dinov2_2024,
+  archiveprefix = {arXiv},
+  author = {Maxime Oquab and Timoth{\\'e}e Darcet and Th{\\'e}o Moutakanni and Huy V. Vo and Marc Szafraniec and Vasil Khalidov and Pierre Fernandez and Daniel HAZIZA and Francisco Massa and Alaaeldin El-Nouby and Mido Assran and Nicolas Ballas and Wojciech Galuba and Russell Howes and Po-Yao Huang and Shang-Wen Li and Ishan Misra and Michael Rabbat and Vasu Sharma and Gabriel Synnaeve and Hu Xu and Herve Jegou and Julien Mairal and Patrick Labatut and Armand Joulin and Piotr Bojanowski},
+  eprint = {2304.07193},
+  issn = {2835-8856},
+  journal = {Transactions on Machine Learning Research},
+  note = {Featured Certification},
+  title = {{DINO}v2: Learning Robust Visual Features without Supervision},
+  url = {https://openreview.net/forum?id=a68SUt6zFt},
+  year = {2024},
 }""",
 )
 
@@ -194,13 +206,16 @@ dinov2_large = ModelMeta(
     similarity_fn_name=ScoringFunction.COSINE,
     use_instructions=False,
     training_datasets=dinov2_training_datasets,
-    citation="""@misc{oquab2023dinov2,
-      title={DINOv2: Learning Robust Visual Features without Supervision},
-      author={Maxime Oquab and Timothée Darcet and Théo Moutakanni and Huy Vo and Marc Szafraniec and Vasil Khalidov and Pierre Fernandez and Daniel Haziza and Francisco Massa and Alaaeldin El-Nouby and Mahmoud Assran and Nicolas Ballas and Wojciech Galuba and Russell Howes and Po-Yao Huang and Shang-Wen Li and Ishan Misra and Michael Rabbat and Vasu Sharma and Gabriel Synnaeve and Hu Xu and Hervé Jegou and Julien Mairal and Patrick Labatut and Armand Joulin and Piotr Bojanowski},
-      year={2023},
-      eprint={2304.07193},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV}
+    citation="""@article{oquab_dinov2_2024,
+  archiveprefix = {arXiv},
+  author = {Maxime Oquab and Timoth{\\'e}e Darcet and Th{\\'e}o Moutakanni and Huy V. Vo and Marc Szafraniec and Vasil Khalidov and Pierre Fernandez and Daniel HAZIZA and Francisco Massa and Alaaeldin El-Nouby and Mido Assran and Nicolas Ballas and Wojciech Galuba and Russell Howes and Po-Yao Huang and Shang-Wen Li and Ishan Misra and Michael Rabbat and Vasu Sharma and Gabriel Synnaeve and Hu Xu and Herve Jegou and Julien Mairal and Patrick Labatut and Armand Joulin and Piotr Bojanowski},
+  eprint = {2304.07193},
+  issn = {2835-8856},
+  journal = {Transactions on Machine Learning Research},
+  note = {Featured Certification},
+  title = {{DINO}v2: Learning Robust Visual Features without Supervision},
+  url = {https://openreview.net/forum?id=a68SUt6zFt},
+  year = {2024},
 }""",
 )
 
@@ -226,13 +241,16 @@ dinov2_giant = ModelMeta(
     similarity_fn_name=ScoringFunction.COSINE,
     use_instructions=False,
     training_datasets=dinov2_training_datasets,
-    citation="""@misc{oquab2023dinov2,
-      title={DINOv2: Learning Robust Visual Features without Supervision},
-      author={Maxime Oquab and Timothée Darcet and Théo Moutakanni and Huy Vo and Marc Szafraniec and Vasil Khalidov and Pierre Fernandez and Daniel Haziza and Francisco Massa and Alaaeldin El-Nouby and Mahmoud Assran and Nicolas Ballas and Wojciech Galuba and Russell Howes and Po-Yao Huang and Shang-Wen Li and Ishan Misra and Michael Rabbat and Vasu Sharma and Gabriel Synnaeve and Hu Xu and Hervé Jegou and Julien Mairal and Patrick Labatut and Armand Joulin and Piotr Bojanowski},
-      year={2023},
-      eprint={2304.07193},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV}
+    citation="""@article{oquab_dinov2_2024,
+  archiveprefix = {arXiv},
+  author = {Maxime Oquab and Timoth{\\'e}e Darcet and Th{\\'e}o Moutakanni and Huy V. Vo and Marc Szafraniec and Vasil Khalidov and Pierre Fernandez and Daniel HAZIZA and Francisco Massa and Alaaeldin El-Nouby and Mido Assran and Nicolas Ballas and Wojciech Galuba and Russell Howes and Po-Yao Huang and Shang-Wen Li and Ishan Misra and Michael Rabbat and Vasu Sharma and Gabriel Synnaeve and Hu Xu and Herve Jegou and Julien Mairal and Patrick Labatut and Armand Joulin and Piotr Bojanowski},
+  eprint = {2304.07193},
+  issn = {2835-8856},
+  journal = {Transactions on Machine Learning Research},
+  note = {Featured Certification},
+  title = {{DINO}v2: Learning Robust Visual Features without Supervision},
+  url = {https://openreview.net/forum?id=a68SUt6zFt},
+  year = {2024},
 }""",
 )
 
@@ -262,13 +280,16 @@ webssl_dino300m_full2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -294,13 +315,16 @@ webssl_dino1b_full2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -326,13 +350,16 @@ webssl_dino2b_full2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -358,13 +385,16 @@ webssl_dino3b_full2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -390,13 +420,16 @@ webssl_dino5b_full2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -422,13 +455,16 @@ webssl_dino7b_full8b_224 = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -454,13 +490,16 @@ webssl_dino7b_full8b_378 = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -486,13 +525,16 @@ webssl_dino7b_full8b_518 = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -519,13 +561,16 @@ webssl_dino2b_light2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -551,13 +596,16 @@ webssl_dino2b_heavy2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -583,13 +631,16 @@ webssl_dino3b_light2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -615,13 +666,16 @@ webssl_dino3b_heavy2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -647,13 +701,16 @@ webssl_mae300m_full2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -679,13 +736,16 @@ webssl_mae700m_full2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
 )
 
@@ -711,12 +771,179 @@ webssl_mae1b_full2b = ModelMeta(
     similarity_fn_name=None,
     use_instructions=False,
     training_datasets=webssl_dino_training_datasets,
-    citation="""@article{fan2025scaling,
-  title={Scaling Language-Free Visual Representation Learning},
-  author={David Fan and Shengbang Tong and Jiachen Zhu and Koustuv Sinha and Zhuang Liu and Xinlei Chen and Michael Rabbat and Nicolas Ballas and Yann LeCun and Amir Bar and Saining Xie},
-  year={2025},
-  eprint={2504.01017},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV}
+    citation="""@inproceedings{fan_scaling_2025,
+  author = {Fan, David and Tong, Shengbang and Zhu, Jiachen and Sinha, Koustuv and Liu, Zhuang and Chen, Xinlei and Rabbat, Michael and Ballas, Nicolas and LeCun, Yann and Bar, Amir and Xie, Saining},
+  booktitle = {2025 IEEE/CVF International Conference on Computer Vision (ICCV)},
+  doi = {10.1109/iccv51701.2025.00042},
+  month = {Oct},
+  pages = {1–13},
+  publisher = {IEEE},
+  title = {Scaling Language-Free Visual Representation Learning},
+  url = {https://doi.org/10.1109/iccv51701.2025.00042},
+  year = {2025},
 }""",
+)
+
+
+DINOV3_CITATION = """@misc{simeoni_dinov3_2025,
+      title={DINOv3},
+      author={Oriane Simeoni and Huy V. Vo and Maximilian Seitzer and Federico Baldassarre and Maxime Oquab and Cijo Jose and Vasil Khalidov and Marc Szafraniec and Seungeun Yi and Michael Ramamonjisoa and Francisco Massa and Daniel Haziza and Luca Wehrstedt and Jianyuan Wang and Timothee Darcet and Theo Moutakanni and Leonel Sentana and Claire Roberts and Andrea Vedaldi and Jamie Tolan and John Brandt and Camille Couprie and Julien Mairal and Herve Jegou and Patrick Labatut and Piotr Bojanowski},
+      year={2025},
+      eprint={2508.10104},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV}
+}"""
+
+dinov3_training_datasets = set(
+    # LVD-1689M
+)
+
+dinov3_vits16 = ModelMeta(
+    loader=DINOModel,
+    name="facebook/dinov3-vits16-pretrain-lvd1689m",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    revision="114c1379950215c8b35dfcd4e90a5c251dde0d32",
+    release_date="2025-08-05",
+    modalities=["image"],
+    n_parameters=21596544,
+    n_embedding_parameters=0,
+    memory_usage_mb=82,
+    max_tokens=None,
+    embed_dim=384,
+    license="https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+    open_weights=True,
+    public_training_code="https://github.com/facebookresearch/dinov3",
+    public_training_data=None,
+    framework=["PyTorch", "Transformers", "safetensors"],
+    reference="https://huggingface.co/facebook/dinov3-vits16-pretrain-lvd1689m",
+    similarity_fn_name=ScoringFunction.COSINE,
+    use_instructions=False,
+    training_datasets=dinov3_training_datasets,
+    citation=DINOV3_CITATION,
+)
+
+dinov3_vits16plus = ModelMeta(
+    loader=DINOModel,
+    name="facebook/dinov3-vits16plus-pretrain-lvd1689m",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    revision="c93d816fc9e567563bc068f01475bec89cc634a6",
+    release_date="2025-08-06",
+    modalities=["image"],
+    n_parameters=28692864,
+    n_embedding_parameters=0,
+    memory_usage_mb=109,
+    max_tokens=None,
+    embed_dim=384,
+    license="https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+    open_weights=True,
+    public_training_code="https://github.com/facebookresearch/dinov3",
+    public_training_data=None,
+    framework=["PyTorch", "Transformers", "safetensors"],
+    reference="https://huggingface.co/facebook/dinov3-vits16plus-pretrain-lvd1689m",
+    similarity_fn_name=ScoringFunction.COSINE,
+    use_instructions=False,
+    training_datasets=dinov3_training_datasets,
+    citation=DINOV3_CITATION,
+)
+
+dinov3_vitb16 = ModelMeta(
+    loader=DINOModel,
+    name="facebook/dinov3-vitb16-pretrain-lvd1689m",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    revision="5931719e67bbdb9737e363e781fb0c67687896bc",
+    release_date="2025-08-05",
+    modalities=["image"],
+    n_parameters=85660416,
+    n_embedding_parameters=0,
+    memory_usage_mb=327,
+    max_tokens=None,
+    embed_dim=768,
+    license="https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+    open_weights=True,
+    public_training_code="https://github.com/facebookresearch/dinov3",
+    public_training_data=None,
+    framework=["PyTorch", "Transformers", "safetensors"],
+    reference="https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m",
+    similarity_fn_name=ScoringFunction.COSINE,
+    use_instructions=False,
+    training_datasets=dinov3_training_datasets,
+    citation=DINOV3_CITATION,
+)
+
+dinov3_vitl16 = ModelMeta(
+    loader=DINOModel,
+    name="facebook/dinov3-vitl16-pretrain-lvd1689m",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    revision="ea8dc2863c51be0a264bab82070e3e8836b02d51",
+    release_date="2025-08-06",
+    modalities=["image"],
+    n_parameters=303129600,
+    n_embedding_parameters=0,
+    memory_usage_mb=1156,
+    max_tokens=None,
+    embed_dim=1024,
+    license="https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+    open_weights=True,
+    public_training_code="https://github.com/facebookresearch/dinov3",
+    public_training_data=None,
+    framework=["PyTorch", "Transformers", "safetensors"],
+    reference="https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m",
+    similarity_fn_name=ScoringFunction.COSINE,
+    use_instructions=False,
+    training_datasets=dinov3_training_datasets,
+    citation=DINOV3_CITATION,
+)
+
+dinov3_vith16plus = ModelMeta(
+    loader=DINOModel,
+    name="facebook/dinov3-vith16plus-pretrain-lvd1689m",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    revision="c807c9eeea853df70aec4069e6f56b28ddc82acc",
+    release_date="2025-08-06",
+    modalities=["image"],
+    n_parameters=840592640,
+    n_embedding_parameters=0,
+    memory_usage_mb=3207,
+    max_tokens=None,
+    embed_dim=1280,
+    license="https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+    open_weights=True,
+    public_training_code="https://github.com/facebookresearch/dinov3",
+    public_training_data=None,
+    framework=["PyTorch", "Transformers", "safetensors"],
+    reference="https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m",
+    similarity_fn_name=ScoringFunction.COSINE,
+    use_instructions=False,
+    training_datasets=dinov3_training_datasets,
+    citation=DINOV3_CITATION,
+)
+
+dinov3_vit7b16 = ModelMeta(
+    loader=DINOModel,
+    name="facebook/dinov3-vit7b16-pretrain-lvd1689m",
+    model_type=["dense"],
+    languages=["eng-Latn"],
+    revision="b80367753773648a6793235ab9c65cdbb029506f",
+    release_date="2025-08-04",
+    modalities=["image"],
+    n_parameters=6716035072,
+    n_embedding_parameters=0,
+    memory_usage_mb=25620,
+    max_tokens=None,
+    embed_dim=4096,
+    license="https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+    open_weights=True,
+    public_training_code="https://github.com/facebookresearch/dinov3",
+    public_training_data=None,
+    framework=["PyTorch", "Transformers", "safetensors"],
+    reference="https://huggingface.co/facebook/dinov3-vit7b16-pretrain-lvd1689m",
+    similarity_fn_name=ScoringFunction.COSINE,
+    use_instructions=False,
+    training_datasets=dinov3_training_datasets,
+    citation=DINOV3_CITATION,
 )

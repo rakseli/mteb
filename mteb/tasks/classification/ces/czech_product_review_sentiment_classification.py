@@ -25,7 +25,7 @@ class CzechProductReviewSentimentClassification(AbsTaskClassification):
         annotations_creators="derived",
         sample_creation="found",
         bibtex_citation=r"""
-@inproceedings{habernal-etal-2013-sentiment,
+@inproceedings{habernal_sentiment_2013,
   address = {Atlanta, Georgia},
   author = {Habernal, Ivan  and
 Pt{\'a}{\v{c}}ek, Tom{\'a}{\v{s}}  and
@@ -45,14 +45,6 @@ Montoyo, Andres},
         superseded_by="CzechProductReviewSentimentClassification.v2",
     )
     samples_per_label = 16
-
-    def dataset_transform(self, num_proc: int | None = None, **kwargs) -> None:
-        self.dataset = self.dataset.rename_columns(
-            {"comment": "text", "rating_str": "label"}
-        )
-        self.dataset = self.stratified_subsampling(
-            self.dataset, seed=self.seed, splits=["test"]
-        )
 
 
 class CzechProductReviewSentimentClassificationV2(AbsTaskClassification):
@@ -78,7 +70,7 @@ class CzechProductReviewSentimentClassificationV2(AbsTaskClassification):
         annotations_creators="derived",
         sample_creation="found",
         bibtex_citation=r"""
-@inproceedings{habernal-etal-2013-sentiment,
+@inproceedings{habernal_sentiment_2013,
   address = {Atlanta, Georgia},
   author = {Habernal, Ivan  and
 Pt{\'a}{\v{c}}ek, Tom{\'a}{\v{s}}  and

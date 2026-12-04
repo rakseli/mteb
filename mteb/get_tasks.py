@@ -10,10 +10,13 @@ from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
+from mteb._log_once import LogOnce
+from mteb._reject_str import _reject_str
 from mteb.abstasks import (
     AbsTask,
 )
 from mteb.filter_tasks import filter_tasks
+from mteb.languages import LanguageScripts
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -22,6 +25,7 @@ if TYPE_CHECKING:
     from mteb.types import Modalities
 
 logger = logging.getLogger(__name__)
+log_once = LogOnce(logger)
 
 
 # Create task registry
@@ -82,28 +86,29 @@ _DEFAULT_PROPRIETIES = (
 class MTEBTasks(tuple[AbsTask]):
     """A tuple of tasks with additional methods to get an overview of the tasks."""
 
+    __slots__ = ()
+
     def __repr__(self) -> str:
         return "MTEBTasks" + super().__repr__()
 
     @staticmethod
-    def _extract_property_from_task(task: AbsTask, property: str):
-        if hasattr(task.metadata, property):
-            return getattr(task.metadata, property)
-        elif hasattr(task, property):
-            return getattr(task, property)
-        else:
-            raise KeyError("Property neither in Task attribute or in task metadata.")
+    def _extract_property_from_task(task: AbsTask, property_name: str) -> Any:  # noqa: ANN401 -- returns an arbitrary metadata field
+        if hasattr(task.metadata, property_name):
+            return getattr(task.metadata, property_name)
+        if hasattr(task, property_name):
+            return getattr(task, property_name)
+        raise KeyError("Property neither in Task attribute or in task metadata.")
 
     @property
-    def languages(self) -> set:
-        """Return all languages from tasks"""
-        langs = set()
+    def languages(self) -> set[str]:
+        """All languages from tasks."""
+        langs: set[str] = set()
         for task in self:
             for lg in task.languages:
                 langs.add(lg)
         return langs
 
-    def count_languages(self) -> Counter:
+    def count_languages(self) -> Counter[str]:
         """Summarize count of all languages from tasks
 
         Returns:
@@ -130,7 +135,7 @@ class MTEBTasks(tuple[AbsTask]):
             string with a markdown table.
         """
 
-        def _limit_entries_in_cell_inner(cell: Any):
+        def _limit_entries_in_cell_inner(cell: Any) -> Any:  # noqa: ANN401 -- arbitrary dataframe cell
             if isinstance(cell, list | set):
                 return self._limit_entries_in_cell(cell, limit_n_entries)
             return cell
@@ -170,14 +175,13 @@ class MTEBTasks(tuple[AbsTask]):
 
     @staticmethod
     def _limit_entries_in_cell(
-        cell: list | set, limit_n_entries: int | None = 3
+        cell: list[Any] | set[Any], limit_n_entries: int | None = 3
     ) -> str:
         if limit_n_entries and len(cell) > limit_n_entries:
             ending = "]" if isinstance(cell, list) else "}"
             cell = sorted(cell)
             return str(cell[:limit_n_entries])[:-1] + ", ..." + ending
-        else:
-            return str(cell)
+        return str(cell)
 
     def to_latex(
         self,
@@ -198,12 +202,13 @@ class MTEBTasks(tuple[AbsTask]):
         Returns:
             string with a LaTeX table.
         """
+        df = self.to_dataframe(properties)
         if include_citation_in_name and "name" in properties:
-            df = self.to_dataframe(tuple(properties) + ("intext_citation",))
-            df["name"] = df["name"] + " " + df["intext_citation"]  # type: ignore[operator]
-            df = df.drop(columns=["intext_citation"])
-        else:
-            df = self.to_dataframe(properties)
+            # `intext_citation` is a method, so it is called for each task instead of read as a property
+            citations = pd.Series(
+                [task.metadata.intext_citation() for task in self], index=df.index
+            )
+            df["name"] = df["name"] + " " + citations
 
         if limit_n_entries and df.shape[0]:  # ensure that there are entries
             for col in df.columns:
@@ -219,7 +224,12 @@ class MTEBTasks(tuple[AbsTask]):
                     df[col] = _col
 
         if group_indices:
-            df = df.set_index(group_indices)
+            keys = (
+                [group_indices]
+                if isinstance(group_indices, str)
+                else list(group_indices)
+            )
+            df = df.set_index(keys)
 
         return df.to_latex()
 
@@ -250,7 +260,7 @@ def get_tasks(  # noqa: PLR0913, PLR0917
         script: A list of script codes (ISO 15924 codes, e.g. "Latn"). If None, all scripts are included. For multilingual tasks this will also remove scripts
             that are not in the specified list.
         domains: A list of task domains, e.g. "Legal", "Medical", "Fiction".
-        task_types: A string specifying the type of task e.g. "Classification" or "Retrieval". If None, all tasks are included.
+        task_types: A list of task types, e.g. "Classification" or "Retrieval". If None, all tasks are included.
         categories: A list of task categories these include "t2t" (text to text), "t2i" (text to image). See TaskMetadata for the full list.
         exclude_superseded: A boolean flag to exclude datasets which are superseded by another.
         eval_splits: A list of evaluation splits to include. If None, all splits are included.
@@ -275,22 +285,33 @@ def get_tasks(  # noqa: PLR0913, PLR0917
         >>> get_tasks(languages=["eng"], tasks=["WikipediaRetrievalMultilingual"], eval_splits=["test"])
         >>> get_tasks(tasks=["STS22"], languages=["eng"], exclusive_language_filter=True) # don't include multilingual subsets containing English
     """
+    _reject_str(
+        tasks=tasks, languages=languages, script=script, eval_splits=eval_splits
+    )
+
+    # validate up front so the error is not swallowed as a skipped task below
+    LanguageScripts.from_languages_and_scripts(languages, script)
+
     if tasks:
         if domains or task_types or categories:
             logger.warning(
                 "When `tasks` is provided, other filters like domains, task_types, and categories are ignored. "
-                + "If you want to filter a list of tasks, please use `mteb.filter_tasks` instead."
+                "If you want to filter a list of tasks, please use `mteb.filter_tasks` instead."
             )
-        _tasks = [
-            get_task(
-                task,
-                languages=languages,
-                script=script,
-                eval_splits=eval_splits,
-                exclusive_language_filter=exclusive_language_filter,
-            )
-            for task in tasks
-        ]
+        _tasks = []
+        for task in tasks:
+            try:
+                _tasks.append(
+                    get_task(
+                        task,
+                        languages=languages,
+                        script=script,
+                        eval_splits=eval_splits,
+                        exclusive_language_filter=exclusive_language_filter,
+                    )
+                )
+            except ValueError as e:
+                log_once.warning(f"Skipping task '{task}': {e}")
         return MTEBTasks(_tasks)
 
     tasks_: Sequence[type[AbsTask]] = filter_tasks(
@@ -307,12 +328,18 @@ def get_tasks(  # noqa: PLR0913, PLR0917
         exclude_private=exclude_private,
         exclude_beta=exclude_beta,
     )
-    return MTEBTasks(
-        [
-            cls().filter_languages(languages, script).filter_eval_splits(eval_splits)
-            for cls in tasks_
-        ]
-    )
+    _tasks = []
+    for cls in tasks_:
+        try:
+            filtered = cls().filter_languages(
+                languages,
+                script,
+                exclusive_language_filter=exclusive_language_filter,
+            )
+            _tasks.append(filtered.filter_eval_splits(eval_splits))
+        except ValueError as e:
+            log_once.warning(f"Skipping task '{cls.metadata.name}': {e}")
+    return MTEBTasks(_tasks)
 
 
 _TASK_RENAMES = {"PersianTextTone": "SynPerTextToneClassification"}
@@ -349,7 +376,8 @@ def get_task(
         _task_name = _TASK_RENAMES[task_name]
         msg = f"The task with the given name '{task_name}' has been renamed to '{_task_name}'. To prevent this warning use the new name."
         logger.warning(msg)
-        warnings.warn(msg)
+        warnings.warn(msg, stacklevel=2)
+        task_name = _task_name
 
     if task_name not in _TASKS_REGISTRY:
         close_matches = difflib.get_close_matches(task_name, _TASKS_REGISTRY.keys())

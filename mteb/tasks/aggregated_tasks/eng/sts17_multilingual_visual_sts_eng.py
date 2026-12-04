@@ -22,15 +22,12 @@ class STS17MultilingualVisualSTSEng(AbsTaskAggregate):
         modalities=["image"],
         annotations_creators="human-annotated",
         dialect=[""],
-        eval_langs={
-            "en-en": ["eng-Latn"]
-        },  # rely on subsets to filter scores in TaskResults.get_score_fast().
         sample_creation="rendered",
         main_score="cosine_spearman",
         type="VisualSTS(eng)",
         eval_splits=["test"],
         bibtex_citation=r"""
-@article{xiao2024pixel,
+@article{xiao_pixel_2024,
   author = {Xiao, Chenghao and Huang, Zhuoxu and Chen, Danlu and Hudson, G Thomas and Li, Yizhi and Duan, Haoran and Lin, Chenghua and Fu, Jie and Han, Jungong and Moubayed, Noura Al},
   journal = {arXiv preprint arXiv:2402.08183},
   title = {Pixel Sentence Representation Learning},

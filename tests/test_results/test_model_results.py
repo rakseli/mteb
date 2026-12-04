@@ -5,6 +5,9 @@ import pytest
 
 import mteb
 from mteb.results import ModelResult, TaskResult
+from mteb.results.model_result import _aggregate_and_pivot
+
+pytestmark = pytest.mark.core
 
 
 @pytest.fixture
@@ -48,14 +51,15 @@ def test_utility_properties(
     model_result: ModelResult,
 ) -> None:
     mr = model_result
-    assert isinstance(mr.task_names, list) and isinstance(mr.task_names[0], str)
-    assert (
-        isinstance(mr.languages, list)
-        and isinstance(mr.languages[0], str)
-        and "eng" in mr.languages  # known from mock data
-    )
-    assert isinstance(mr.task_types, list) and isinstance(mr.task_types[0], str)
-    assert isinstance(mr.domains, list) and isinstance(mr.domains[0], str)
+    assert isinstance(mr.task_names, list)
+    assert isinstance(mr.task_names[0], str)
+    assert isinstance(mr.languages, list)
+    assert isinstance(mr.languages[0], str)
+    assert "eng" in mr.languages  # known from mock data
+    assert isinstance(mr.task_types, list)
+    assert isinstance(mr.task_types[0], str)
+    assert isinstance(mr.domains, list)
+    assert isinstance(mr.domains[0], str)
 
 
 def test_select_tasks(
@@ -117,3 +121,94 @@ def test_to_dataframe(
     assert t4_wide[mr.model_name].tolist()[0] == t4_long["score"][0], (
         "The scores in wide and long format should be the same"
     )
+
+
+def test_modalities_from_task_results() -> None:
+    def task_result(task_name: str) -> TaskResult:
+        return TaskResult(
+            dataset_revision="1.0",
+            task_name=task_name,
+            mteb_version="1.0.0",
+            evaluation_time=1,
+            scores={
+                "test": [
+                    {
+                        "main_score": 0.5,
+                        "hf_subset": "default",
+                        "languages": ["eng-Latn"],
+                    }
+                ]
+            },
+        )
+
+    mr = ModelResult(
+        model_name="mock_model",
+        model_revision="dummy",
+        task_results=[
+            task_result("CIFAR10ZeroShot"),
+            task_result("Banking77Classification"),
+        ],
+    )
+
+    assert sorted(mr.modalities) == ["image", "text"]
+    assert mr._filter_tasks(modalities=["image"]).task_names == ["CIFAR10ZeroShot"]
+    assert mr._filter_tasks(modalities=["text"]).task_names == [
+        "CIFAR10ZeroShot",
+        "Banking77Classification",
+    ]
+
+
+@pytest.mark.parametrize("output_format", ["wide", "long"])
+def test_language_aggregation_weighs_tasks_equally(output_format):
+    # One task has three cells in the language, the other has one.
+    df = pd.DataFrame(
+        {
+            "model_name": ["model"] * 4,
+            "task_name": ["many_cells"] * 3 + ["one_cell"],
+            "split": ["train", "validation", "test", "test"],
+            "subset": ["default"] * 4,
+            "language": [["eng-Latn"]] * 4,
+            "score": [0.9, 0.9, 0.9, 0.1],
+        }
+    )
+    result = _aggregate_and_pivot(
+        df,
+        columns=["model_name"],
+        aggregation_level="language",
+        output_format=output_format,
+        aggregation_fn=None,
+    )
+    score_column = "model" if output_format == "wide" else "score"
+    assert result[score_column].tolist() == pytest.approx([0.5])
+
+
+def test_to_dataframe_nulls_partly_evaluated_task() -> None:
+    task = mteb.get_task("CataloniaTweetClassification")
+    task_result = TaskResult(
+        dataset_revision=task.metadata.revision,
+        task_name=task.metadata.name,
+        mteb_version="2.27.0",
+        evaluation_time=1.0,
+        scores={
+            "validation": [
+                {"main_score": 0.4, "hf_subset": "spanish", "languages": ["spa-Latn"]},
+                {"main_score": 0.6, "hf_subset": "catalan", "languages": ["cat-Latn"]},
+            ],
+            # no test/catalan score
+            "test": [
+                {"main_score": 0.8, "hf_subset": "spanish", "languages": ["spa-Latn"]}
+            ],
+        },
+    )
+    model_result = ModelResult(
+        model_name="sentence-transformers/all-MiniLM-L6-v2",
+        model_revision="8b3219a92973c328a8e22fadcfa821b5dc75636a",
+        task_results=[task_result],
+    ).select_tasks([task])
+
+    task_df = model_result.to_dataframe(format="long")
+    assert pd.isna(task_df["score"].item())
+    split_df = model_result.to_dataframe(aggregation_level="split", format="long")
+    split_scores = dict(zip(split_df["split"], split_df["score"], strict=True))
+    assert pd.isna(split_scores["test"])
+    assert split_scores["validation"] == pytest.approx(0.5)

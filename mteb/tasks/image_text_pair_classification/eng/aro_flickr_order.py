@@ -17,7 +17,7 @@ class AROFlickrOrder(AbsTaskImageTextPairClassification):
     metadata = TaskMetadata(
         name="AROFlickrOrder",
         description="Compositionality Evaluation of images to their captions."
-        + "Each capation has four hard negatives created by order permutations.",
+        "Each capation has four hard negatives created by order permutations.",
         reference="https://openreview.net/forum?id=KRLUvxh8uaX",
         dataset={
             "path": "mteb/ARO-Flickr-Order",
@@ -40,7 +40,7 @@ class AROFlickrOrder(AbsTaskImageTextPairClassification):
         modalities=["text", "image"],
         sample_creation="created",
         bibtex_citation=r"""
-@inproceedings{yuksekgonul2023and,
+@inproceedings{yuksekgonul_when_2023,
   author = {Yuksekgonul, Mert and Bianchi, Federico and Kalluri, Pratyusha and Jurafsky, Dan and Zou, James},
   booktitle = {The Eleventh International Conference on Learning Representations},
   title = {When and why vision-language models behave like bags-of-words, and what to do about it?},

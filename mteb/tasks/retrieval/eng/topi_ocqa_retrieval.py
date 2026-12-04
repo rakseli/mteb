@@ -12,8 +12,8 @@ class TopiOCQARetrieval(AbsTaskRetrieval):
         reference="https://mcgill-nlp.github.io/topiocqa",
         description=(
             "TopiOCQA (Human-in-the-loop Attributable Generative Retrieval for Information-seeking Dataset) "
-            + "is information-seeking conversational dataset with challenging topic switching phenomena. "
-            + "It consists of conversation histories along with manually labelled relevant/gold passage."
+            "is information-seeking conversational dataset with challenging topic switching phenomena. "
+            "It consists of conversation histories along with manually labelled relevant/gold passage."
         ),
         type="Retrieval",
         category="t2t",
@@ -29,12 +29,16 @@ class TopiOCQARetrieval(AbsTaskRetrieval):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@misc{adlakha2022topiocqa,
-  archiveprefix = {arXiv},
-  author = {Vaibhav Adlakha and Shehzaad Dhuliawala and Kaheer Suleman and Harm de Vries and Siva Reddy},
-  eprint = {2110.00768},
-  primaryclass = {cs.CL},
+@article{adlakha_topiocqa_2022,
+  author = {Adlakha, Vaibhav and Dhuliawala, Shehzaad and Suleman, Kaheer and de Vries, Harm and Reddy, Siva},
+  doi = {10.1162/tacl_a_00471},
+  issn = {2307-387X},
+  journal = {Transactions of the Association for Computational Linguistics},
+  pages = {468–483},
+  publisher = {MIT Press},
   title = {TopiOCQA: Open-domain Conversational Question Answering with Topic Switching},
+  url = {https://doi.org/10.1162/tacl_a_00471},
+  volume = {10},
   year = {2022},
 }
 """,
@@ -51,8 +55,8 @@ class TopiOCQARetrievalHardNegatives(AbsTaskRetrieval):
         reference="https://mcgill-nlp.github.io/topiocqa",
         description=(
             "TopiOCQA (Human-in-the-loop Attributable Generative Retrieval for Information-seeking Dataset) "
-            + "is information-seeking conversational dataset with challenging topic switching phenomena. "
-            + "It consists of conversation histories along with manually labelled relevant/gold passage. The hard negative version has been created by pooling the 250 top documents per query from BM25, e5-multilingual-large and e5-mistral-instruct."
+            "is information-seeking conversational dataset with challenging topic switching phenomena. "
+            "It consists of conversation histories along with manually labelled relevant/gold passage. The hard negative version has been created by pooling the 250 top documents per query from BM25, e5-multilingual-large and e5-mistral-instruct."
         ),
         type="Retrieval",
         category="t2t",
@@ -68,12 +72,16 @@ class TopiOCQARetrievalHardNegatives(AbsTaskRetrieval):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@misc{adlakha2022topiocqa,
-  archiveprefix = {arXiv},
-  author = {Vaibhav Adlakha and Shehzaad Dhuliawala and Kaheer Suleman and Harm de Vries and Siva Reddy},
-  eprint = {2110.00768},
-  primaryclass = {cs.CL},
+@article{adlakha_topiocqa_2022,
+  author = {Adlakha, Vaibhav and Dhuliawala, Shehzaad and Suleman, Kaheer and de Vries, Harm and Reddy, Siva},
+  doi = {10.1162/tacl_a_00471},
+  issn = {2307-387X},
+  journal = {Transactions of the Association for Computational Linguistics},
+  pages = {468–483},
+  publisher = {MIT Press},
   title = {TopiOCQA: Open-domain Conversational Question Answering with Topic Switching},
+  url = {https://doi.org/10.1162/tacl_a_00471},
+  volume = {10},
   year = {2022},
 }
 """,

@@ -38,7 +38,7 @@ def _derive_key(password: str, length: int) -> bytes:
 def _decrypt_string(ciphertext_b64: str, password: str) -> str:
     encrypted = base64.b64decode(ciphertext_b64)
     key = _derive_key(password, len(encrypted))
-    return bytes(a ^ b for a, b in zip(encrypted, key)).decode("utf-8")
+    return bytes(a ^ b for a, b in zip(encrypted, key, strict=True)).decode("utf-8")
 
 
 class BrowseCompPlusRetrieval(AbsTaskRetrieval):
@@ -72,7 +72,7 @@ class BrowseCompPlusRetrieval(AbsTaskRetrieval):
         annotations_creators="human-annotated",
         dialect=[],
         sample_creation="found",
-        bibtex_citation=r"""@article{chen2025BrowseCompPlus,
+        bibtex_citation=r"""@article{chen_browsecomp-plus_2025,
   author = {Chen, Zijian and Ma, Xueguang and Zhuang, Shengyao and Nie, Ping and Zou, Kai
 and Liu, Andrew and Green, Joshua and Patel, Kshama and Meng, Ruoxi and Su, Mingyi
 and Sharifymoghaddam, Sahel and Li, Yanxi and Hong, Haoran and Shi, Xinyu

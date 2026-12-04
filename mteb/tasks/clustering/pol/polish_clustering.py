@@ -17,7 +17,7 @@ class EightTagsClustering(AbsTaskClusteringLegacy):
     metadata = TaskMetadata(
         name="EightTagsClustering",
         description="Clustering of headlines from social media posts in Polish belonging to 8 categories: film, history, "
-        + "food, medicine, motorization, work, sport and technology.",
+        "food, medicine, motorization, work, sport and technology.",
         reference="https://aclanthology.org/2020.lrec-1.207.pdf",
         dataset={
             "path": "PL-MTEB/8tags-clustering",
@@ -37,11 +37,12 @@ class EightTagsClustering(AbsTaskClusteringLegacy):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@inproceedings{dadas-etal-2020-evaluation,
+@inproceedings{dadas_evaluation_2020,
   address = {Marseille, France},
+  archiveprefix = {arXiv},
   author = {Dadas, Slawomir  and
-Pere{\\l}kiewicz, Micha{\\l}  and
-Po{\\'s}wiata, Rafa{\\l}},
+Pere{\l}kiewicz, Micha{\l}  and
+Po{\'s}wiata, Rafa{\l}},
   booktitle = {Proceedings of the Twelfth Language Resources and Evaluation Conference},
   editor = {Calzolari, Nicoletta  and
 B{\'e}chet, Fr{\'e}d{\'e}ric  and
@@ -53,10 +54,11 @@ Goggi, Sara  and
 Isahara, Hitoshi  and
 Maegaard, Bente  and
 Mariani, Joseph  and
-Mazo, H{\\'e}l{\\`e}ne  and
+Mazo, H{\'e}l{\`e}ne  and
 Moreno, Asuncion  and
 Odijk, Jan  and
 Piperidis, Stelios},
+  eprint = {1910.11834},
   isbn = {979-10-95546-34-4},
   language = {English},
   month = may,
@@ -78,7 +80,7 @@ class EightTagsClusteringFast(AbsTaskClustering):
     metadata = TaskMetadata(
         name="EightTagsClustering.v2",
         description="Clustering of headlines from social media posts in Polish belonging to 8 categories: film, history, "
-        + "food, medicine, motorization, work, sport and technology.",
+        "food, medicine, motorization, work, sport and technology.",
         reference="https://aclanthology.org/2020.lrec-1.207.pdf",
         dataset={
             "path": "PL-MTEB/8tags-clustering",
@@ -98,14 +100,15 @@ class EightTagsClusteringFast(AbsTaskClustering):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@inproceedings{dadas-etal-2020-evaluation,
+@inproceedings{dadas_evaluation_2020,
   address = {Marseille, France},
+  archiveprefix = {arXiv},
   author = {Dadas, Slawomir  and
-Pere{\\l}kiewicz, Micha{\\l}  and
-Po{\\'s}wiata, Rafa{\\l}},
+Pere{\l}kiewicz, Micha{\l}  and
+Po{\'s}wiata, Rafa{\l}},
   booktitle = {Proceedings of the Twelfth Language Resources and Evaluation Conference},
   editor = {Calzolari, Nicoletta  and
-B{\\'e}chet, Fr{\\'e}d{\\'e}ric  and
+B{\'e}chet, Fr{\'e}d{\'e}ric  and
 Blache, Philippe  and
 Choukri, Khalid  and
 Cieri, Christopher  and
@@ -114,10 +117,11 @@ Goggi, Sara  and
 Isahara, Hitoshi  and
 Maegaard, Bente  and
 Mariani, Joseph  and
-Mazo, H{\\'e}l{\\`e}ne  and
+Mazo, H{\'e}l{\`e}ne  and
 Moreno, Asuncion  and
 Odijk, Jan  and
 Piperidis, Stelios},
+  eprint = {1910.11834},
   isbn = {979-10-95546-34-4},
   language = {English},
   month = may,
@@ -156,7 +160,7 @@ class PlscClusteringS2S(AbsTaskClustering):
     metadata = TaskMetadata(
         name="PlscClusteringS2S",
         description="Clustering of Polish article titles from Library of Science (https://bibliotekanauki.pl/), either "
-        + "on the scientific field or discipline.",
+        "on the scientific field or discipline.",
         reference="https://huggingface.co/datasets/rafalposwiata/plsc",
         dataset={
             "path": "PL-MTEB/plsc-clustering-s2s",
@@ -175,8 +179,8 @@ class PlscClusteringS2S(AbsTaskClustering):
         annotations_creators="derived",
         dialect=[],
         sample_creation="found",
-        bibtex_citation="",
         superseded_by="PlscClusteringS2S.v2",
+        bibtex_citation=None,
     )
 
 
@@ -184,7 +188,7 @@ class PlscClusteringS2SFast(AbsTaskClustering):
     metadata = TaskMetadata(
         name="PlscClusteringS2S.v2",
         description="Clustering of Polish article titles from Library of Science (https://bibliotekanauki.pl/), either "
-        + "on the scientific field or discipline.",
+        "on the scientific field or discipline.",
         reference="https://huggingface.co/datasets/rafalposwiata/plsc",
         dataset={
             "path": "PL-MTEB/plsc-clustering-s2s",
@@ -203,8 +207,8 @@ class PlscClusteringS2SFast(AbsTaskClustering):
         annotations_creators="derived",
         dialect=[],
         sample_creation="found",
-        bibtex_citation="",
         adapted_from=["PlscClusteringS2S"],
+        bibtex_citation=None,
     )
 
     def dataset_transform(
@@ -241,7 +245,7 @@ class PlscClusteringP2P(AbsTaskClustering):
     metadata = TaskMetadata(
         name="PlscClusteringP2P",
         description="Clustering of Polish article titles+abstracts from Library of Science "
-        + "(https://bibliotekanauki.pl/), either on the scientific field or discipline.",
+        "(https://bibliotekanauki.pl/), either on the scientific field or discipline.",
         reference="https://huggingface.co/datasets/rafalposwiata/plsc",
         dataset={
             "path": "PL-MTEB/plsc-clustering-p2p",
@@ -260,8 +264,8 @@ class PlscClusteringP2P(AbsTaskClustering):
         annotations_creators="derived",
         dialect=[],
         sample_creation="found",
-        bibtex_citation="",
         superseded_by="PlscClusteringP2P.v2",
+        bibtex_citation=None,
     )
 
 
@@ -269,7 +273,7 @@ class PlscClusteringP2PFast(AbsTaskClustering):
     metadata = TaskMetadata(
         name="PlscClusteringP2P.v2",
         description="Clustering of Polish article titles+abstracts from Library of Science "
-        + "(https://bibliotekanauki.pl/), either on the scientific field or discipline.",
+        "(https://bibliotekanauki.pl/), either on the scientific field or discipline.",
         reference="https://huggingface.co/datasets/rafalposwiata/plsc",
         dataset={
             "path": "mteb/PlscClusteringP2P.v2",
@@ -288,6 +292,6 @@ class PlscClusteringP2PFast(AbsTaskClustering):
         annotations_creators="derived",
         dialect=[],
         sample_creation="found",
-        bibtex_citation="",
         adapted_from=["PlscClusteringP2P"],
+        bibtex_citation=None,
     )

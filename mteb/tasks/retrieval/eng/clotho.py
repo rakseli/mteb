@@ -1,9 +1,11 @@
 from collections import defaultdict
+from typing import Any
 
-from datasets import Dataset, DatasetDict, load_dataset
+from datasets import Dataset, load_dataset
 from tqdm.auto import tqdm
 
 from mteb.abstasks.retrieval import AbsTaskRetrieval
+from mteb.abstasks.retrieval_dataset_loaders import RetrievalSplitData
 from mteb.abstasks.task_metadata import TaskMetadata
 
 
@@ -30,19 +32,22 @@ class ClothoA2TRetrieval(AbsTaskRetrieval):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@misc{drossos2019clothoaudiocaptioningdataset,
-  archiveprefix = {arXiv},
-  author = {Konstantinos Drossos and Samuel Lipping and Tuomas Virtanen},
-  eprint = {1910.09387},
-  primaryclass = {cs.SD},
-  title = {Clotho: An Audio Captioning Dataset},
-  url = {https://arxiv.org/abs/1910.09387},
-  year = {2019},
+@inproceedings{drossos_clotho_2020,
+  author = {Drossos, Konstantinos and Lipping, Samuel and Virtanen, Tuomas},
+  booktitle = {ICASSP 2020 - 2020 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  doi = {10.1109/icassp40776.2020.9052990},
+  month = {May},
+  pages = {736–740},
+  publisher = {IEEE},
+  title = {Clotho: an Audio Captioning Dataset},
+  url = {https://doi.org/10.1109/icassp40776.2020.9052990},
+  year = {2020},
 }
 """,
+        superseded_by="ClothoA2TRetrieval.v2",
     )
 
-    def load_data(self, **kwargs):
+    def load_data(self, **kwargs: Any):
         if self.data_loaded:
             return
 
@@ -63,10 +68,61 @@ class ClothoA2TRetrieval(AbsTaskRetrieval):
                 corpus_data["text"].append(text)
                 qrels_dict[index][doc_id] = 1
 
-        self.corpus = DatasetDict({"test": Dataset.from_dict(corpus_data)})
-        self.queries = DatasetDict({"test": queries_ds})
-        self.relevant_docs = {"test": qrels_dict}
+        self.dataset = {
+            "default": {
+                "test": RetrievalSplitData(
+                    corpus=Dataset.from_dict(corpus_data),
+                    queries=queries_ds,
+                    relevant_docs=qrels_dict,
+                    top_ranked=None,
+                )
+            }
+        }
         self.data_loaded = True
+
+
+class ClothoA2TRetrievalV2(AbsTaskRetrieval):
+    metadata = TaskMetadata(
+        name="ClothoA2TRetrieval.v2",
+        description=(
+            "An audio captioning dataset containing audio clips and their "
+            "corresponding captions. Version 2 uses the five official captions "
+            "of each clip; v1 split captions on periods, which glued some "
+            "captions together and left empty documents."
+        ),
+        reference="https://github.com/audio-captioning/clotho-dataset",
+        dataset={
+            "path": "mteb/clotho_a2t_v2",
+            "revision": "85402011c08213e8dec27b1acf86eacf0a13250f",
+        },
+        type="Any2AnyRetrieval",
+        category="a2t",
+        modalities=["audio", "text"],
+        eval_splits=["test"],
+        eval_langs=["eng-Latn"],
+        main_score="hit_rate_at_5",
+        date=("2018-01-01", "2018-12-31"),
+        domains=["Encyclopaedic", "Written"],
+        task_subtypes=["Reasoning as Retrieval"],
+        license="mit",
+        annotations_creators="derived",
+        dialect=[],
+        sample_creation="found",
+        bibtex_citation=r"""
+@inproceedings{drossos_clotho_2020,
+  author = {Drossos, Konstantinos and Lipping, Samuel and Virtanen, Tuomas},
+  booktitle = {ICASSP 2020 - 2020 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  doi = {10.1109/icassp40776.2020.9052990},
+  month = {May},
+  pages = {736–740},
+  publisher = {IEEE},
+  title = {Clotho: an Audio Captioning Dataset},
+  url = {https://doi.org/10.1109/icassp40776.2020.9052990},
+  year = {2020},
+}
+""",
+        adapted_from=["ClothoA2TRetrieval"],
+    )
 
 
 class ClothoT2ARetrieval(AbsTaskRetrieval):
@@ -92,19 +148,22 @@ class ClothoT2ARetrieval(AbsTaskRetrieval):
         dialect=[],
         sample_creation="found",
         bibtex_citation=r"""
-@misc{drossos2019clothoaudiocaptioningdataset,
-  archiveprefix = {arXiv},
-  author = {Konstantinos Drossos and Samuel Lipping and Tuomas Virtanen},
-  eprint = {1910.09387},
-  primaryclass = {cs.SD},
-  title = {Clotho: An Audio Captioning Dataset},
-  url = {https://arxiv.org/abs/1910.09387},
-  year = {2019},
+@inproceedings{drossos_clotho_2020,
+  author = {Drossos, Konstantinos and Lipping, Samuel and Virtanen, Tuomas},
+  booktitle = {ICASSP 2020 - 2020 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  doi = {10.1109/icassp40776.2020.9052990},
+  month = {May},
+  pages = {736–740},
+  publisher = {IEEE},
+  title = {Clotho: an Audio Captioning Dataset},
+  url = {https://doi.org/10.1109/icassp40776.2020.9052990},
+  year = {2020},
 }
 """,
+        superseded_by="ClothoT2ARetrieval.v2",
     )
 
-    def load_data(self, **kwargs):
+    def load_data(self, **kwargs: Any):
         if self.data_loaded:
             return
 
@@ -125,7 +184,58 @@ class ClothoT2ARetrieval(AbsTaskRetrieval):
                 queries_data["text"].append(text)
                 qrels_dict[query_id][index] = 1
 
-        self.corpus = DatasetDict({"test": corpus_ds})
-        self.queries = DatasetDict({"test": Dataset.from_dict(queries_data)})
-        self.relevant_docs = {"test": qrels_dict}
+        self.dataset = {
+            "default": {
+                "test": RetrievalSplitData(
+                    corpus=corpus_ds,
+                    queries=Dataset.from_dict(queries_data),
+                    relevant_docs=qrels_dict,
+                    top_ranked=None,
+                )
+            }
+        }
         self.data_loaded = True
+
+
+class ClothoT2ARetrievalV2(AbsTaskRetrieval):
+    metadata = TaskMetadata(
+        name="ClothoT2ARetrieval.v2",
+        description=(
+            "An audio captioning dataset containing audio clips from the "
+            "Freesound platform and their corresponding captions. Version 2 "
+            "uses the five official captions of each clip; v1 split captions "
+            "on periods, which glued some captions together and left empty queries."
+        ),
+        reference="https://github.com/audio-captioning/clotho-dataset",
+        dataset={
+            "path": "mteb/clotho_t2a_v2",
+            "revision": "b2cd4afaed3837d95fdcded92822171940b21fe3",
+        },
+        type="Any2AnyRetrieval",
+        category="t2a",
+        modalities=["text", "audio"],
+        eval_splits=["test"],
+        eval_langs=["eng-Latn"],
+        main_score="hit_rate_at_5",
+        date=("2018-01-01", "2018-12-31"),
+        domains=["Encyclopaedic", "Written"],
+        task_subtypes=["Reasoning as Retrieval"],
+        license="mit",
+        annotations_creators="derived",
+        dialect=[],
+        sample_creation="found",
+        bibtex_citation=r"""
+@inproceedings{drossos_clotho_2020,
+  author = {Drossos, Konstantinos and Lipping, Samuel and Virtanen, Tuomas},
+  booktitle = {ICASSP 2020 - 2020 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  doi = {10.1109/icassp40776.2020.9052990},
+  month = {May},
+  pages = {736–740},
+  publisher = {IEEE},
+  title = {Clotho: an Audio Captioning Dataset},
+  url = {https://doi.org/10.1109/icassp40776.2020.9052990},
+  year = {2020},
+}
+""",
+        adapted_from=["ClothoT2ARetrieval"],
+    )
