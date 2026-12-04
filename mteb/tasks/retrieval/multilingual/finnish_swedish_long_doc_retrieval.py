@@ -14,7 +14,7 @@ class FinnishSwedishLongDocRetrieval(AbsTaskRetrieval):
         reference="https://arxiv.org/abs/2511.09213",
         dataset={
             "path": "TurkuNLP/FSLDR",
-            "revision":"2f3452d19938a3143df909d6766bf3207b02d77e"
+            "revision": "2f3452d19938a3143df909d6766bf3207b02d77e",
         },
         type="Retrieval",
         category="t2t",
@@ -28,7 +28,7 @@ class FinnishSwedishLongDocRetrieval(AbsTaskRetrieval):
         ),
         domains=[
             "Web",
-        ],  #HPLT v3
+        ],  # HPLT v3
         task_subtypes=[],
         license="cc0-1.0",
         annotations_creators="human-annotated",
