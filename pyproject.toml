@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mteb"
-version = "2.27.36"
+version = "2.28.0"
 description = "Massive Text Embedding Benchmark"
 readme = "README.md"
 authors = [
@@ -163,6 +163,7 @@ nemotron-3-5-vl = [
 llama-nemotron-embed-vl-1b-v2 = ["transformers[torch]>=4.56.0", "torchvision>=0.22.0", "flash-attn>=2.6.3", "accelerate"]
 nemotron-3-embed = ["sentence-transformers>=5.4.1", "transformers[torch]>=5.2.0"]
 multimodal-sbert = ["sentence-transformers>=5.4.0", "transformers>=5.3.0", "qwen-vl-utils>=0.0.14"]  # qwen-vl-utils: Qwen3-VL video frame sizes
+opencv = ["opencv-python-headless"]  # Mistral-Multimodal-Embed resizes with cv2; no lower bound, as salesforce-lavis (blip2) pins 4.5.5.64
 openembed = ["sentence-transformers>=5.7.0", "transformers>=5.15.0"]  # transformers<5.15 carries rotary offsets from an image batch into the next text-only batch
 omni-embed-nemotron = ["sentence-transformers>=5.4.0", "transformers>=5.3.0,<5.21.0"]  # transformers>=5.21 routes inputs through Qwen2_5OmniThinkerModel, which the remote code replaces with a text-only model
 faiss-cpu = ["faiss-cpu>=1.12.0"]
@@ -250,7 +251,8 @@ docs = [
     "tabulate>=0.9.0",
 ]
 typing = [
-    "mypy==2.1.0",
+    "mypy==2.4.1",
+    "ty==1.2.0",
     "types-cachetools>=6.2.0.20250827",
     "types-pysocks>=1.7.1.20250828",
     "types-pyyaml>=6.0.12.20250822",
@@ -390,6 +392,7 @@ select = [
     "RET",     # flake8-return
     "SIM",     # flake8-simplify
     "ANN",     # flake8-annotations
+    "PYI",     # flake8-pyi
 ]
 
 ignore = [
@@ -512,7 +515,9 @@ strict = true
 runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
     "mteb.abstasks.task_metadata.TaskMetadata",  # https://github.com/astral-sh/ruff/issues/7866
+    "pydantic_settings.BaseSettings",
 ]
+runtime-evaluated-decorators = ["fastapi.APIRouter.get"]
 
 [tool.ruff.lint.pylint]
 max-args = 9
@@ -676,6 +681,65 @@ ignore_errors = true
 # mypy can't resolve dataset dict
 module = ["mteb.abstasks.*"]
 disable_error_code = ["index"]
+
+[tool.ty.src]
+include = ["mteb"]
+
+[tool.ty.analysis]
+strict-equality-semantics = true
+# optional dependencies that may not be installed. Unlike mypy, ty reads untyped
+# packages (datasets, sklearn, github) from source, so they don't need to be listed
+allowed-unresolved-imports = [
+    "codecarbon",
+    "faiss",
+    "gritlm",
+    "vllm",
+    "vllm.**",
+    "torchaudio",
+    "torchvision",
+    "torchvision.**",
+]
+
+[tool.ty.rules]
+# closest equivalent to mypy `strict = true`: enable rules that are off/warn by default
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+missing-type-argument = "error"
+redundant-cast = "error"
+unused-ignore-comment = "error"
+unused-type-ignore-comment = "error"
+# off by default, but cheap guards
+blanket-ignore-comment = "error"
+dynamic-function-decorator-return = "error"
+unsupported-dynamic-base = "error"
+invalid-legacy-positional-parameter = "error"
+mismatched-enum-name = "error"
+mismatched-namedtuple-name = "error"
+mismatched-sentinel-name = "error"
+disjoint-cast = "error"
+unsound-yield = "error"
+division-by-zero = "error"
+
+[[tool.ty.overrides]]
+# don't typecheck these modules (too many issues)
+include = [
+    "mteb/models/model_implementations/**",
+    "mteb/tasks/**",
+    "mteb/leaderboard/**",
+    "mteb/mocks/**",
+]
+rules = { all = "ignore" }
+
+[[tool.ty.overrides]]
+# `__init__` files re-export deprecated objects to keep them importable
+include = ["mteb/**/__init__.py"]
+rules = { deprecated = "ignore" }
+
+[[tool.ty.overrides]]
+# ty can't resolve dataset dict (mypy `index` error code)
+include = ["mteb/abstasks/**"]
+rules = { not-subscriptable = "ignore" }
 
 [tool.typos.default]
 binary = false
